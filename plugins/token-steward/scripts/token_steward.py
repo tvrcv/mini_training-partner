@@ -3,7 +3,7 @@
 
   token_steward.py hook <session-start|user-prompt-submit|stop>   (reads hook JSON on stdin)
   token_steward.py report [--calibration]
-  token_steward.py export
+  token_steward.py export [--out FILE]
   token_steward.py snooze [hours|off]
   token_steward.py setup-statusline
 
@@ -62,6 +62,22 @@ def run_snooze(arg):
     return 0
 
 
+def _statusline_command(python, script, platform=None):
+    """A status line command for this machine, using the Python that is running this setup.
+
+    No shell operators: Windows may run it in PowerShell 5.1 and other systems in sh. On Windows,
+    forward-slash paths without spaces run as-is in both PowerShell and Git Bash; a path with
+    spaces needs PowerShell's call operator.
+    """
+    platform = platform or sys.platform
+    if platform.startswith("win"):
+        python, script = python.replace("\\", "/"), script.replace("\\", "/")
+        if " " not in python and " " not in script:
+            return f"{python} {script}"
+        return f'& "{python}" "{script}"'
+    return f'"{python}" "{script}"'
+
+
 def run_setup_statusline():
     """Copy the status line script to a stable place and switch it on in user settings.
 
@@ -74,7 +90,7 @@ def run_setup_statusline():
     target = config_dir / "token-steward" / "statusline.py"
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "statusline.py"), target)
-    command = f'python3 "{target}" || python "{target}"'
+    command = _statusline_command(sys.executable, str(target))
 
     settings_path = config_dir / "settings.json"
     try:
@@ -114,7 +130,16 @@ def main(argv):
         print(report.calibration_report(cfg) if "--calibration" in argv else report.savings_report(cfg))
         return 0
     if argv and argv[0] == "export":
-        sys.stdout.write(report.export_csv())
+        csv_text = report.export_csv()
+        if "--out" in argv:
+            # Write the file ourselves: shell redirection and && differ between sh and PowerShell.
+            i = argv.index("--out")
+            out = os.path.abspath(argv[i + 1] if i + 1 < len(argv) else "token-steward-usage.csv")
+            with open(out, "w", encoding="utf-8", newline="") as fh:
+                fh.write(csv_text)
+            print(f"Saved {out}")
+        else:
+            sys.stdout.write(csv_text)
         return 0
     if argv and argv[0] == "setup-statusline":
         return run_setup_statusline()

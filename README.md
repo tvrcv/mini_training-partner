@@ -78,7 +78,7 @@ Severity is `2 × (model tier gap) + (effort level gap)` against the recommendat
 
 **Firm-wide:** see [docs/ADMIN.md](docs/ADMIN.md) for Claude Code, and [docs/CLAUDE-AI.md](docs/CLAUDE-AI.md) for distributing through claude.ai organization settings to Cowork and chat. In short, push the marketplace and an enabled plugin through managed settings, then optionally set your own reference configuration, pricing and telemetry.
 
-Requires Python 3.8+ on `PATH` as `python3`. No third-party packages.
+Requires Python 3.8+ available as `python3`, with no third-party packages. On **Windows**, install Python from the **Microsoft Store** (search "Python 3.13"): it provides a working `python3` command. The `python3` and `python` entries that come with Windows before that are only placeholders that open the Store, and Token Steward's hooks fail until a real Python is installed. Hooks and commands use no shell operators, so they work in Windows PowerShell 5.1 as well as macOS and Linux shells.
 
 ## Repository layout
 

@@ -106,6 +106,7 @@ Launch it as a cost-awareness tool, not surveillance:
 
 ## 7. Platform notes
 
-- Requires `python3` on `PATH`. On Windows machines without it, either install Python or change the three commands in `hooks/hooks.json` to `py -3 …` in your fork.
+- Requires a real Python 3 available as `python3`. On Windows, deploy Python from the Microsoft Store (or your software catalogue's equivalent that provides `python3`). The `python3` and `python` placeholders Windows ships with only open the Store. If your Windows build only provides `py` or `python`, change `"command": "python3"` in `hooks/hooks.json` to that name in your fork.
+- Hooks use exec form (`command` + `args`, no shell), and slash commands use no `||`, `&&` or redirection, because Windows may run them in PowerShell 5.1. Tests enforce this.
 - Hooks run in the Claude Code CLI, the desktop app's Code tab and the IDE extensions.
 - A hook that errors or times out is skipped and the session continues normally.

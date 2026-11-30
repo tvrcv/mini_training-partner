@@ -3,7 +3,7 @@ description: Show your session and weekly limit usage under the message box, and
 model: haiku
 allowed-tools: Bash(python3:*)
 ---
-!`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py" setup-statusline || python "${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py" setup-statusline`
+!`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py" setup-statusline`
 
 Repeat the message above to the user verbatim and nothing else.
 

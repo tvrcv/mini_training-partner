@@ -1,12 +1,17 @@
 {
-  "description": "Token Steward: right-size model and effort, and show what that saves. Uses python3, falling back to python where python3 is not on PATH (e.g. Windows).",
+  "description": "Token Steward: right-size model and effort. Hooks use exec form (no shell), so they run the same on macOS, Linux and Windows PowerShell. Needs Python 3 available as python3.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py\" hook session-start || python \"${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py\" hook session-start",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py",
+              "hook",
+              "session-start"
+            ],
             "timeout": 10
           }
         ]
@@ -17,7 +22,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py\" hook user-prompt-submit || python \"${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py\" hook user-prompt-submit",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py",
+              "hook",
+              "user-prompt-submit"
+            ],
             "timeout": 5
           }
         ]
@@ -28,7 +38,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py\" hook stop || python \"${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py\" hook stop",
+            "command": "python3",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/token_steward.py",
+              "hook",
+              "stop"
+            ],
             "timeout": 10
           }
         ]

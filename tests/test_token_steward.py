@@ -162,6 +162,36 @@ class UseCaseTests(unittest.TestCase):
         self.assertEqual(wrong, [])
 
 
+class CrossPlatformTests(unittest.TestCase):
+    """Windows may run hooks and commands in PowerShell 5.1, which has no ||, && or POSIX redirection."""
+
+    def test_hooks_use_exec_form(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]
+        for event, groups in hooks.items():
+            for g in groups:
+                for h in g["hooks"]:
+                    self.assertIn("args", h, f"{event} hook must use exec form (command + args)")
+                    self.assertNotRegex(h["command"], r"\s", f"{event}: command must be a bare executable")
+
+    def test_commands_have_no_shell_operators(self):
+        import re
+        for f in (ROOT / "commands").glob("*.md"):
+            for line in re.findall(r"!`([^`]*)`", f.read_text()):
+                for op in ("||", "&&", " > ", " | ", "$("):
+                    self.assertNotIn(op, line, f"{f.name} uses {op!r}, which breaks in PowerShell 5.1")
+
+    def test_statusline_command_per_platform(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ts_cli", CLI)
+        cli = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cli)
+        win = cli._statusline_command("C:\\Py\\python.exe", "C:\\Users\\T\\.claude\\sl.py", "win32")
+        self.assertEqual(win, "C:/Py/python.exe C:/Users/T/.claude/sl.py")
+        spaced = cli._statusline_command("C:\\Program Files\\python.exe", "C:\\sl.py", "win32")
+        self.assertTrue(spaced.startswith('& "C:/Program Files/python.exe"'))
+        self.assertNotIn("||", cli._statusline_command("/usr/bin/python3", "/x/sl.py", "darwin"))
+
+
 class PricingTests(unittest.TestCase):
     cfg = config.load_config()
 
@@ -508,6 +538,14 @@ class HookFlowTests(unittest.TestCase):
         self.assertEqual(benchmarks.percentile(95, bp), "above")
         self.assertEqual(benchmarks.ordinal(72), "72nd")
         self.assertEqual(benchmarks.ordinal(11), "11th")
+
+    def test_export_writes_its_own_file(self):
+        s = Session()
+        s.turn("Summarise these notes for the partner", "claude-sonnet-5-5", "medium")
+        out = Path(s.tmp.name) / "usage.csv"
+        msg = s.cli("export", "--out", str(out))
+        self.assertIn("Saved", msg)
+        self.assertIn("use_case", out.read_text().splitlines()[0])
 
     def test_fails_open_on_garbage(self):
         s = Session()
