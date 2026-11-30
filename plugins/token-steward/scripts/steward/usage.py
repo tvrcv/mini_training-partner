@@ -83,6 +83,31 @@ def tokens_text(n):
     return f"{n} tokens"
 
 
+def _short(n):
+    n = int(n or 0)
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.1f}M"
+    if n >= 1_000:
+        return f"{n / 1_000:.0f}k"
+    return str(n)
+
+
+def breakdown_text(usage):
+    """'68k tokens (52k cached context, 14k new input, 2k output)'.
+
+    Cached context is what Claude Code re-sends on every request (its instructions, tool
+    descriptions, the conversation so far) and is processed much more cheaply than new input.
+    """
+    usage = usage or {}
+    cached = int(usage.get("cache_read", 0) or 0)
+    new_in = int(usage.get("input", 0) or 0) + int(usage.get("cache_write", 0) or 0)
+    out = int(usage.get("output", 0) or 0)
+    total = cached + new_in + out
+    if not total:
+        return "0 tokens"
+    return f"{tokens_text(total)} ({_short(cached)} cached context, {_short(new_in)} new input, {_short(out)} output)"
+
+
 def total_tokens(usage):
     return sum(int(usage.get(k, 0) or 0) for k in ("input", "output", "cache_write", "cache_read"))
 

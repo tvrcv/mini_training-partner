@@ -441,7 +441,7 @@ def on_stop(cfg, inp):
             week_ago = now - 7 * 86400
             right_week = sum(1 for r in store.read_ledger_tail() if r.get("ts", 0) >= week_ago
                              and plan_usage.is_right_sized(cfg, r))
-            msg = (f"{PREFIX}{celebration}{opener}This task used {plan_usage.tokens_text(plan_usage.total_tokens(totals_usage))} "
+            msg = (f"{PREFIX}{celebration}{opener}This task used {plan_usage.breakdown_text(totals_usage)} "
                    f"on {setup}")
             if plan_usage.ratio_text(ratio):
                 msg += f", {plan_usage.ratio_text(ratio)} less of your usage limit than {reference} would take (estimate)"

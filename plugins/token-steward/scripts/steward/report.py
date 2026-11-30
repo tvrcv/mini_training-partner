@@ -26,8 +26,11 @@ def _week_summary(cfg, rows):
     tokens = sum(plan_usage.total_tokens(r.get("tokens") or {}) for r in week)
     cost = sum(r.get("cost", 0) for r in week)
     money = lambda x: pricing.fmt_money(cfg, x)  # noqa: E731
-    lines = [f"**Last 7 days:** {len(week)} tasks, {plan_usage.tokens_text(tokens)}, \u2248{money(cost)} at API list "
-             "prices. On Pro, Max, Team and seat-based plans this isn't billed per token; it's what the same "
+    week_usage = {k: sum((r.get("tokens") or {}).get(k, 0) for r in week) for k in pricing.USAGE_KEYS}
+    lines = [f"**Last 7 days:** {len(week)} task{'s' if len(week) != 1 else ''}, {plan_usage.breakdown_text(week_usage)}, \u2248{money(cost)} at "
+             "API list prices. Cached context is what Claude Code re-sends with every request (its instructions, "
+             "tool descriptions and the conversation so far); it is processed much more cheaply than new input. "
+             "On Pro, Max, Team and seat-based plans none of this is billed per token; the cost is what the same "
              "usage would cost on the API, and a fair measure of how heavy it was.",
              "", benchmarks.sentence(cfg, tokens, cost)]
     if week:
@@ -38,7 +41,7 @@ def _week_summary(cfg, rows):
                                               top.get("task_class"), "an unclassified task")
         when = datetime.fromtimestamp(top["ts"]).strftime("%a %d %b, %H:%M")
         lines += ["", f"**Most expensive task:** {what}, on {_setup(cfg, top)}: "
-                  f"{plan_usage.tokens_text(plan_usage.total_tokens(top.get('tokens') or {}))}, "
+                  f"{plan_usage.breakdown_text(top.get('tokens') or {})}, "
                   f"\u2248{money(top.get('cost', 0))} ({when})."]
     return lines
 

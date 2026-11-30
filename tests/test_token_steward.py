@@ -557,6 +557,17 @@ class HookFlowTests(unittest.TestCase):
         s.turn("Summarise these notes for the partner", "claude-sonnet-5-5", "medium")
         self.assertEqual(len(s.ledger()), 1)
 
+    def test_token_breakdown(self):
+        from steward import usage
+        self.assertEqual(usage.breakdown_text({"cache_read": 52000, "input": 12000, "cache_write": 2000, "output": 2000}),
+                         "68k tokens (52k cached context, 14k new input, 2k output)")
+        s = Session()
+        _, stop = s.turn("Summarise these notes for the partner", "claude-sonnet-5-5", "medium",
+                         inp=12000, cw=2000, cr=52000, out=2000)
+        self.assertIn("68k tokens (52k cached context, 14k new input, 2k output)", stop["systemMessage"])
+        report = s.cli("report")
+        self.assertIn("1 task, 68k tokens (52k cached context, 14k new input, 2k output)", report)
+
     def test_fails_open_on_garbage(self):
         s = Session()
         res = subprocess.run([sys.executable, str(CLI), "hook", "stop"], input="not json",
