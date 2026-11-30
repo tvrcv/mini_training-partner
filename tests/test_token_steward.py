@@ -547,6 +547,16 @@ class HookFlowTests(unittest.TestCase):
         self.assertIn("Saved", msg)
         self.assertIn("use_case", out.read_text().splitlines()[0])
 
+    def test_own_commands_are_not_measured(self):
+        s = Session()
+        # /token-steward:* commands run on Haiku to show a result; they must not count as the person's work.
+        p, stop = s.turn("/token-steward:setup-statusline", "claude-haiku-5-5", "medium")
+        self.assertEqual((p, stop), ({}, {}))
+        self.assertEqual(s.ledger(), [])
+        # The next real task is measured as usual.
+        s.turn("Summarise these notes for the partner", "claude-sonnet-5-5", "medium")
+        self.assertEqual(len(s.ledger()), 1)
+
     def test_fails_open_on_garbage(self):
         s = Session()
         res = subprocess.run([sys.executable, str(CLI), "hook", "stop"], input="not json",

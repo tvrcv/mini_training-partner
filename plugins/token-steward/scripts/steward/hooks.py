@@ -235,9 +235,15 @@ def on_user_prompt_submit(cfg, inp):
     sid = inp.get("session_id")
     prompt = inp.get("prompt") or ""
     state = store.load_session(sid)
-    state["prompt_count"] += 1
     state["turn_start_offset"] = transcript.file_size(inp.get("transcript_path"))
     state["nudged_this_turn"] = False
+    # Token Steward's own commands (/token-steward:savings, :setup-statusline, ...) run on Haiku just
+    # to display a result. They aren't the person's work, so they get no tip and aren't measured.
+    state["own_command"] = prompt.strip().lower().startswith("/token-steward:")
+    if state["own_command"]:
+        store.save_session(sid, state)
+        return {}
+    state["prompt_count"] += 1
 
     task_class, _score, matched = classifier.classify(cfg, prompt)
     case = classifier.match_use_case(cfg, prompt) if task_class != "continuation" else None
@@ -315,6 +321,10 @@ def on_stop(cfg, inp):
     state = store.load_session(sid)
     by_model, n_responses = transcript.turn_usage(path, state.get("turn_start_offset"))
     state["turn_start_offset"] = transcript.file_size(path)  # a resumed turn won't be double-counted
+    if state.get("own_command"):
+        state["own_command"] = False
+        store.save_session(sid, state)
+        return {}
     if n_responses == 0:
         store.save_session(sid, state)
         return {}
