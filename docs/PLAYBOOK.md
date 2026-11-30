@@ -37,7 +37,7 @@ If the firm pays per token rather than per seat, the same choices are money: as 
 
 ## Use cases by workflow
 
-Most day-to-day consulting work belongs on Haiku or Sonnet. The right-hand column says when to move up.
+Most day-to-day consulting work belongs on Haiku or Sonnet. The right-hand column says when to move up. Token Steward recognises these tasks: when you do one on a setup a tier away from the recommendation, its tip names the task, in either direction ("This looks like issue trees and hypotheses. For this kind of task, Opus 5.5 at high effort usually gets it right first time").
 
 | Workflow | Example request | Setup | Move up when |
 | --- | --- | --- | --- |
@@ -102,8 +102,9 @@ Coach the habit, not the spend. Heavy AI users are often your most productive pe
 
 - **Model it.** Say out loud which setup you're using and why, especially when you move up for a hard problem.
 - **Share the playbook at kickoff.** Add a line on model choice to your engagement norms, next to file naming and review cycles.
-- **Look at the mix, not the total.** `/token-steward:savings` and the browser dashboard show which setups each person uses. A team running most light work on Haiku and Sonnet is doing it right, whatever its total.
+- **Look at the mix, not the total.** `/token-steward:savings` shows each person's tokens and approximate cost for the last 7 days, their most expensive task, and a by-task table of what they ran next to what the firm recommends. The browser dashboard shows their model mix. A team running most light work on Haiku and Sonnet is doing it right, whatever its total.
 - **Celebrate the milestones.** Token Steward celebrates each person's right-sized task milestones (10, 25, 50 and up). Mention them in team meetings.
+- **Compare with the firm (optional).** If the firm publishes an anonymous usage benchmark, the dashboard also shows where each person sits, for example "72nd percentile of token use". It's built from usage exports people choose to share, needs at least five people, and holds only percentile breakpoints, never anyone's own numbers.
 - **Tell us when a tip is wrong.** Wrong tips cost trust. Send examples to [contact or channel] so we can tune the rules for your practice's work.
 
 ## Assumptions behind the numbers
