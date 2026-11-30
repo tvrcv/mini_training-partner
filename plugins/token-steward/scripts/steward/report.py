@@ -129,8 +129,21 @@ def _usage_report(cfg, rows, totals, base_label):
     return "\n".join(lines)
 
 
+def drop_legacy_own_commands(rows):
+    """Leave out old entries that were Token Steward's own /token-steward:* commands.
+
+    Since 1.5.2 those commands aren't recorded at all. Before that they were, and they look like
+    this: a Haiku turn (the commands run on Haiku) in a session that otherwise ran on a heavier
+    model. Only rows from before 1.4.1, which lack the 'right_sized' field, are considered, so
+    nothing recorded by a current version is ever dropped.
+    """
+    heavier_sessions = {r.get("session") for r in rows if (r.get("tier") or 0) > 1}
+    return [r for r in rows
+            if not ("right_sized" not in r and r.get("tier") == 1 and r.get("session") in heavier_sessions)]
+
+
 def savings_report(cfg):
-    rows = store.read_ledger()
+    rows = drop_legacy_own_commands(store.read_ledger())
     totals = store.load_totals()
     money = lambda x: pricing.fmt_money(cfg, x)  # noqa: E731
     base = cfg["baseline"]
@@ -182,7 +195,7 @@ def savings_report(cfg):
 
 def calibration_report(cfg):
     """Observed output tokens per task by effort, vs. the configured multipliers."""
-    rows = store.read_ledger()
+    rows = drop_legacy_own_commands(store.read_ledger())
     by_effort = defaultdict(list)
     for r in rows:
         if r.get("effort"):
@@ -206,7 +219,7 @@ def calibration_report(cfg):
 
 
 def export_csv():
-    rows = store.read_ledger()
+    rows = drop_legacy_own_commands(store.read_ledger())
     buf = io.StringIO()
     fields = ["date", "model", "effort", "task_class", "use_case", "responses", "input", "output", "cache_write",
               "cache_read", "cost", "baseline", "baseline_cost", "savings", "nudged", "nudge_accepted"]

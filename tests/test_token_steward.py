@@ -568,6 +568,18 @@ class HookFlowTests(unittest.TestCase):
         report = s.cli("report")
         self.assertIn("1 task, 68k tokens (52k cached context, 14k new input, 2k output)", report)
 
+    def test_legacy_own_command_rows_are_ignored(self):
+        from steward.report import drop_legacy_own_commands
+        rows = [
+            {"session": "a", "tier": 3, "right_sized": False},
+            {"session": "a", "tier": 1},                       # old row: Haiku in an Opus session -> dropped
+            {"session": "b", "tier": 1},                       # old row, Haiku-only session -> kept
+            {"session": "a", "tier": 1, "right_sized": True},  # current row -> always kept
+        ]
+        kept = drop_legacy_own_commands(rows)
+        self.assertEqual(len(kept), 3)
+        self.assertNotIn({"session": "a", "tier": 1}, kept)
+
     def test_fails_open_on_garbage(self):
         s = Session()
         res = subprocess.run([sys.executable, str(CLI), "hook", "stop"], input="not json",
