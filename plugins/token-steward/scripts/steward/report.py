@@ -6,8 +6,65 @@ import statistics
 import time
 from collections import defaultdict
 
-from . import pricing, store
+from datetime import datetime
+
+from . import benchmarks, pricing, store
 from . import usage as plan_usage
+
+
+def _use_case_names(cfg):
+    return {c["id"]: c for c in (cfg.get("use_cases") or {}).get("list", [])}
+
+
+def _setup(cfg, r):
+    return f"{pricing.label_of(cfg, r['model'])} @ {r.get('effort') or '?'}"
+
+
+def _week_summary(cfg, rows):
+    """Spend, firm percentile and most expensive task for the last 7 days."""
+    week = [r for r in rows if time.time() - r["ts"] < 7 * 86400]
+    tokens = sum(plan_usage.total_tokens(r.get("tokens") or {}) for r in week)
+    cost = sum(r.get("cost", 0) for r in week)
+    money = lambda x: pricing.fmt_money(cfg, x)  # noqa: E731
+    lines = [f"**Last 7 days:** {len(week)} tasks, {plan_usage.tokens_text(tokens)}, \u2248{money(cost)} at API list "
+             "prices. On Pro, Max, Team and seat-based plans this isn't billed per token; it's what the same "
+             "usage would cost on the API, and a fair measure of how heavy it was.",
+             "", benchmarks.sentence(cfg, tokens, cost)]
+    if week:
+        top = max(week, key=lambda r: r.get("cost", 0))
+        case = _use_case_names(cfg).get(top.get("use_case") or "")
+        what = case["name"] if case else {"trivial": "a quick request", "routine": "a routine request",
+                                          "complex": "complex work", "general": "an unclassified task"}.get(
+                                              top.get("task_class"), "an unclassified task")
+        when = datetime.fromtimestamp(top["ts"]).strftime("%a %d %b, %H:%M")
+        lines += ["", f"**Most expensive task:** {what}, on {_setup(cfg, top)}: "
+                  f"{plan_usage.tokens_text(plan_usage.total_tokens(top.get('tokens') or {}))}, "
+                  f"\u2248{money(top.get('cost', 0))} ({when})."]
+    return lines
+
+
+def _use_case_table(cfg, rows):
+    """Per named task: how often, what it ran on, what the firm recommends, and its cost."""
+    names = _use_case_names(cfg)
+    groups = defaultdict(list)
+    for r in rows[-500:]:
+        if r.get("use_case") in names:
+            groups[r["use_case"]].append(r)
+    if not groups:
+        return []
+    money = lambda x: pricing.fmt_money(cfg, x)  # noqa: E731
+    lines = ["", "**By task** (last 500 tasks with a recognised use case)", "",
+             "| Task | Times | Mostly run on | Firm recommends | \u2248Cost |", "|---|---:|---|---|---:|"]
+    for cid, rs in sorted(groups.items(), key=lambda kv: -sum(r.get("cost", 0) for r in kv[1])):
+        case = names[cid]
+        setups = defaultdict(int)
+        for r in rs:
+            setups[_setup(cfg, r)] += 1
+        mostly = max(setups.items(), key=lambda kv: kv[1])[0]
+        rec_model = pricing.model_for_tier(cfg, case["tier"])
+        rec = f"{pricing.label_of(cfg, rec_model)} @ {case['effort']}"
+        lines.append(f"| {case['name']} | {len(rs)} | {mostly} | {rec} | {money(sum(r.get('cost', 0) for r in rs))} |")
+    return lines
 
 
 def _bucket(rows):
@@ -32,6 +89,7 @@ def _usage_report(cfg, rows, totals, base_label):
     lines.append(limits if limits else
                  "Session and weekly limit figures appear here once the Token Steward status line is on "
                  "(run /token-steward:setup-statusline, Pro, Max and Ultra plans).")
+    lines += [""] + _week_summary(cfg, rows)
     lines += ["", f"\"Lighter\" compares each task with **{base_label}**, the firm's reference setup. "
               "It is an estimate: Anthropic doesn't publish how fast each model uses up a limit, so "
               "relative model price stands in for it.", "",
@@ -54,6 +112,8 @@ def _usage_report(cfg, rows, totals, base_label):
               "| Setup | Tasks | Tokens |", "|---|---:|---:|"]
     for key, m in sorted(mix.items(), key=lambda kv: -kv[1]["turns"]):
         lines.append(f"| {key} | {m['turns']} | {plan_usage.tokens_text(m['tokens'])} |")
+
+    lines += _use_case_table(cfg, rows)
 
     light_on_premium = [r for r in rows[-200:] if r.get("task_class") in ("trivial", "routine") and r["tier"] >= 3]
     shown, accepted = totals.get("nudges_shown", 0), totals.get("nudges_accepted", 0)
@@ -87,7 +147,8 @@ def savings_report(cfg):
         ("All time", rows),
     ]
     lines = ["# Your AI usage and savings", "",
-             f"Savings are measured against **{base_label}** (your firm's reference configuration).", "",
+             f"Savings are measured against **{base_label}** (your firm's reference configuration).", ""]
+    lines += _week_summary(cfg, rows) + ["",
              "| Period | Tasks | Spent | Would have cost | Saved |",
              "|---|---:|---:|---:|---:|"]
     for name, rs in periods:
@@ -144,7 +205,7 @@ def calibration_report(cfg):
 def export_csv():
     rows = store.read_ledger()
     buf = io.StringIO()
-    fields = ["date", "model", "effort", "task_class", "responses", "input", "output", "cache_write",
+    fields = ["date", "model", "effort", "task_class", "use_case", "responses", "input", "output", "cache_write",
               "cache_read", "cost", "baseline", "baseline_cost", "savings", "nudged", "nudge_accepted"]
     w = csv.DictWriter(buf, fieldnames=fields)
     w.writeheader()

@@ -75,7 +75,7 @@ test("tip while typing, no block on send, thanks after switching", { timeout: 60
     await type(page, "Rephrase this email to the client so it sounds more formal");
     const tip = await waitFor(() => shadowText(page, "ts-tip"));
     assert.ok(tip, "tip should appear");
-    assert.match(tip, /quick, lightweight request/);
+    assert.match(tip, /polishing an email or message/);
     assert.match(tip, /pick Haiku in the model menu/);
     await shot(page, "ts-tip.png");
 
@@ -168,7 +168,7 @@ test("complex work on a light setup gets an upgrade tip", { timeout: 60000 }, as
     await type(page, "Build an issue tree for why the client's margins fell 4 points");
     const tip = await waitFor(() => shadowText(page, "ts-tip"));
     assert.ok(tip, "upgrade tip should appear");
-    assert.match(tip, /complex, multi-step work/);
+    assert.match(tip, /issue trees and hypotheses/);
     assert.match(tip, /pick Opus in the model menu/);
     await page.keyboard.press("Enter");
     assert.strictEqual((await page.evaluate(() => window.sent)).length, 1, "never blocks");

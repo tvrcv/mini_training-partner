@@ -269,6 +269,193 @@ globalThis.TOKEN_STEWARD_SHARED = {
    }
   ]
  },
+ "use_cases": {
+  "enabled": true,
+  "list": [
+   {
+    "id": "red-team",
+    "name": "red-teaming a recommendation",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(red[- ]team|weakest assumptions?|stress[- ]test|pressure[- ]test|poke holes)\\b"
+   },
+   {
+    "id": "issue-tree",
+    "name": "issue trees and hypotheses",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(issue tree|hypothes[ie]s|driver tree|logic tree|mece|workplan)\\b"
+   },
+   {
+    "id": "market-sizing",
+    "name": "market sizing",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(market sizing|size the market|tam|sam som)\\b"
+   },
+   {
+    "id": "model-review",
+    "name": "checking a financial model",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(dcf|valuation|financial model|lbo|sensitivit(y|ies)|unit economics)\\b"
+   },
+   {
+    "id": "due-diligence",
+    "name": "due diligence",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(due diligence|data room|investment thesis|commercial dd)\\b"
+   },
+   {
+    "id": "multi-source-synthesis",
+    "name": "synthesis across many sources",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(synthesi[sz]e (the|these|across)|across (these|the) \\d+ (reports|interviews|documents|calls|sources)|point of view on)\\b"
+   },
+   {
+    "id": "strategy-tradeoffs",
+    "name": "strategy with real trade-offs",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(pricing strategy|go[- ]to[- ]market|market entry|make[- ]or[- ]buy|operating model|business case|trade-?offs?)\\b"
+   },
+   {
+    "id": "architecture",
+    "name": "system and data architecture",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(architect(ure)?|system design|design (a|the|our)( [a-z-]+)? (system|service|pipeline|data model|platform))\\b"
+   },
+   {
+    "id": "hard-debugging",
+    "name": "hard debugging",
+    "tier": 3,
+    "effort": "high",
+    "pattern": "\\b(race condition|deadlock|memory leak|intermittent|flaky|root cause)\\b"
+   },
+   {
+    "id": "interview-summary",
+    "name": "summarising an interview or expert call",
+    "tier": 2,
+    "effort": "medium",
+    "pattern": "\\b(expert call|interview|transcript)\\b"
+   },
+   {
+    "id": "status-update",
+    "name": "drafting a status update",
+    "tier": 2,
+    "effort": "medium",
+    "pattern": "\\b(status update|steerco update|progress update|weekly update)\\b"
+   },
+   {
+    "id": "storyline",
+    "name": "turning findings into a storyline",
+    "tier": 2,
+    "effort": "medium",
+    "pattern": "\\b(storyline|deck outline|slide outline|ghost deck)\\b"
+   },
+   {
+    "id": "document-summary",
+    "name": "summarising a document",
+    "tier": 2,
+    "effort": "medium",
+    "pattern": "\\bsummari[sz]e (this|the|these)( attached)? (article|memo|document|report|paper|deck|notes|email thread)\\b"
+   },
+   {
+    "id": "data-cleaning",
+    "name": "data cleaning scripts",
+    "tier": 2,
+    "effort": "medium",
+    "pattern": "\\b(pandas|clean (this|the) (data|dataset|export)|survey export|dedupe)\\b"
+   },
+   {
+    "id": "tests-scripts",
+    "name": "tests and everyday scripts",
+    "tier": 2,
+    "effort": "medium",
+    "pattern": "\\b(write (unit )?tests|add tests|test cases|write a script)\\b"
+   },
+   {
+    "id": "email-polish",
+    "name": "polishing an email or message",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(email|e-mail|reply|message|note)\\b.*\\b(formal|shorter|shorten|polish|tone|rephrase|reword|tighten|friendlier|warmer|concise)\\b|\\b(formal|shorter|shorten|polish|rephrase|reword|tighten)\\b.*\\b(email|e-mail|reply|message)\\b"
+   },
+   {
+    "id": "short-draft",
+    "name": "a short note or post",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(thank[- ]you note|polite reply|declin(e|ing) the|linkedin post|one[- ]liner|out[- ]of[- ]office)\\b"
+   },
+   {
+    "id": "rewording",
+    "name": "rewording text",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(rephrase|reword|rewrite (this|the) (paragraph|sentence|bullet)|tighten|more concise|less salesy|sound(s)? (more|less))\\b"
+   },
+   {
+    "id": "slide-titles",
+    "name": "slide titles and speaker notes",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(action titles?|slide titles?|headlines?|page titles?|speaker notes|summary bullets?)\\b"
+   },
+   {
+    "id": "proofreading",
+    "name": "proofreading",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(proofread|spell ?check|grammar|typos?)\\b"
+   },
+   {
+    "id": "translation",
+    "name": "translation",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(translate|translation)\\b"
+   },
+   {
+    "id": "action-items",
+    "name": "turning notes into action items",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(action items|meeting notes|minutes)\\b"
+   },
+   {
+    "id": "excel-formula",
+    "name": "Excel formulas",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(xlookup|vlookup|index match|excel formula|pivot table|sumifs?|countifs?|in excel)\\b"
+   },
+   {
+    "id": "formatting",
+    "name": "reformatting",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(reformat|formatting|format (this|it) as|as a table|bullet points|to csv|into bullets|markdown|alphabetically)\\b"
+   },
+   {
+    "id": "definition",
+    "name": "quick definitions",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "^(what is|what's|define|what does .+ (mean|stand for))\\b"
+   },
+   {
+    "id": "code-chore",
+    "name": "small code chores",
+    "tier": 1,
+    "effort": "low",
+    "pattern": "\\b(rename|regex|docstring|fix (the )?(typo|indentation|import))\\b"
+   }
+  ]
+ },
  "upgrade": {
   "enabled": true,
   "target": {

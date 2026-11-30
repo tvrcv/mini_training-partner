@@ -14,7 +14,7 @@ SRC = ROOT / "plugins" / "token-steward" / "config" / "defaults.json"
 OUT = ROOT / "extension" / "src" / "shared-config.js"
 
 KEYS = ["currency_symbol", "pricing", "aliases", "tier_names", "effort_levels",
-        "effort_output_multiplier", "baseline", "recommendations", "classifier", "upgrade", "right_sized_min_ratio",
+        "effort_output_multiplier", "baseline", "recommendations", "classifier", "use_cases", "upgrade", "right_sized_min_ratio",
         "celebrations"]
 
 

@@ -157,12 +157,25 @@
   // ---- decisions and wording ---------------------------------------------------------------
 
   // Returns null (stay quiet) or a tip: {severity, text, recModel, recEffort, fromTier, fromEffortRank}.
+  // The first named use case (config use_cases.list) whose pattern matches, or null.
+  function matchUseCase(cfg, prompt) {
+    const uc = cfg.use_cases || {};
+    if (uc.enabled === false) return null;
+    const text = (prompt || "").trim();
+    for (const c of uc.list || []) if (rx(c.pattern).test(text)) return c;
+    return null;
+  }
+
   function evaluateTip(cfg, prompt, modelKey, effort) {
     if (!modelKey) return null;
     const { taskClass, matched } = classify(cfg, prompt);
-    if (taskClass === "complex") return evaluateUpgrade(cfg, matched, modelKey, effort);
-    const rec = cfg.recommendations[taskClass];
+    const useCase = taskClass === "continuation" ? null : matchUseCase(cfg, prompt);
+    if (taskClass === "complex") return evaluateUpgrade(cfg, matched, modelKey, effort, useCase && useCase.tier >= 3 ? useCase : null);
+    let rec = cfg.recommendations[taskClass];
     if (!rec) return null;
+    // A named light task refines the target and wording; the class still decides whether a tip may fire.
+    const down = useCase && useCase.tier < 3 ? useCase : null;
+    if (down) rec = { tier: down.tier, effort: down.effort };
     const sev = severity(cfg, modelKey, effort, rec);
     if (sev.severity < cfg.policy.minSeverity) return null;
 
@@ -193,17 +206,20 @@
       recEffort,
       fromTier: tierOf(cfg, modelKey),
       fromEffortRank: effortRank(cfg, effort),
-      title: "This looks like " + what + ".",
-      body: "You're on " + current + ", which is built for complex, multi-step work. " + target +
-            " typically handles this just as well" + saving + ". To switch: " + steps.join(", then ") + "."
+      useCase: down ? down.id : null,
+      title: "This looks like " + (down ? down.name : what) + ".",
+      body: (down
+        ? "For this kind of task, " + target + " usually does just as well as " + current
+        : "You're on " + current + ", which is built for complex, multi-step work. " + target + " typically handles this just as well") +
+        saving + ". To switch: " + steps.join(", then ") + "."
     };
   }
 
   // Right-sizing goes both ways: complex work on a light setup gets a suggestion to move up.
-  function evaluateUpgrade(cfg, matched, modelKey, effort) {
+  function evaluateUpgrade(cfg, matched, modelKey, effort, useCase) {
     const up = cfg.upgrade || {};
     if (!up.enabled || !cfg.policy.upgradeTips) return null;
-    const t = up.target;
+    const t = useCase ? { tier: useCase.tier, effort: useCase.effort } : up.target;
     const modelGap = Math.max(0, t.tier - tierOf(cfg, modelKey));
     const cur = effortRank(cfg, effort);
     const effortGap = cur === null ? 0 : Math.max(0, effortRank(cfg, t.effort) - cur);
@@ -221,8 +237,11 @@
       recEffort: t.effort,
       fromTier: tierOf(cfg, modelKey),
       fromEffortRank: cur,
-      title: "This looks like complex, multi-step work" + (heavy.length ? " (" + heavy.slice(0, 2).join(", ") + ")" : "") + ".",
-      body: "You're on " + labelOf(cfg, modelKey) + (effort ? " at " + effort + " effort" : "") + ". For work like this, " +
+      useCase: useCase ? useCase.id : null,
+      title: useCase ? "This looks like " + useCase.name + "."
+        : "This looks like complex, multi-step work" + (heavy.length ? " (" + heavy.slice(0, 2).join(", ") + ")" : "") + ".",
+      body: "You're on " + labelOf(cfg, modelKey) + (effort ? " at " + effort + " effort" : "") + ". " +
+            (useCase ? "For this kind of task, " : "For work like this, ") +
             labelOf(cfg, recModel) + " usually gets it right first time, which costs less than several retries. To switch: " +
             steps.join(", then ") + "."
     };
@@ -268,7 +287,7 @@
 
   root.TokenStewardCore = {
     POLICY_DEFAULTS, buildConfig, classify, modelFromLabel, tierOf, labelOf, effortRank, cost,
-    counterfactualCost, estimateChatUsage, severity, evaluateTip, priceTurn, thanksText, fmtMoney, milestoneCrossed
+    counterfactualCost, estimateChatUsage, severity, evaluateTip, matchUseCase, priceTurn, thanksText, fmtMoney, milestoneCrossed
   };
   if (typeof module !== "undefined") module.exports = root.TokenStewardCore;
 })(typeof globalThis !== "undefined" ? globalThis : this);

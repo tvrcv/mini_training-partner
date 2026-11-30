@@ -11,6 +11,8 @@ By default (`"framing": "usage"`) Token Steward talks about tokens and plan limi
 | "About N× less of your usage limit" | The ratio of the same tokens priced on the two setups (section 2). Anthropic says model and effort affect how fast limits are used but publishes no weights, so relative price is the proxy | Estimated, and labelled so |
 | Right-sized task | A task that ran at least 1.5× lighter than the reference setup (`right_sized_min_ratio`), so Opus at medium effort against an Opus-at-high reference (about 1.1×) doesn't count, while Sonnet or Haiku for the same work does | Estimated, using the same comparison |
 
+Reports also show approximate cost: measured tokens multiplied by Anthropic's API list prices, including cache rates. On a seat-based plan nobody is billed that amount; it is what the same usage would cost on the API, and a consistent measure of how heavy the usage was. The firm percentile compares a person's last 7 days of tokens and cost with breakpoints the firm publishes (see the admin guide); it is exact for the people in the benchmark, and only as current as the last rebuild.
+
 Each ledger row also records the limit percentages at the time, so a firm can later check the price-based estimate against how limits actually moved.
 
 # Dollar framing

@@ -133,6 +133,35 @@ class LabelledPromptTests(unittest.TestCase):
         self.assertGreaterEqual(recall, 0.85, [p for p, c in got if c != "complex"])
 
 
+class UseCaseTests(unittest.TestCase):
+    cfg = config.load_config()
+    data = json.loads((Path(__file__).parent / "fixtures" / "prompts.json").read_text())
+
+    def case(self, text):
+        c = classifier.match_use_case(self.cfg, text)
+        return c["id"] if c else None
+
+    def test_named_tasks(self):
+        self.assertEqual(self.case("Make this email to the client more formal and cut it to five lines"), "email-polish")
+        self.assertEqual(self.case("Build an issue tree for why the client's margins fell 4 points"), "issue-tree")
+        self.assertEqual(self.case("Summarise this expert call transcript into key takeaways"), "interview-summary")
+        self.assertEqual(self.case("Write an XLOOKUP that pulls revenue by client ID"), "excel-formula")
+        self.assertEqual(self.case("Check this DCF for logic errors"), "model-review")
+
+    def test_most_light_work_gets_a_named_task(self):
+        light = self.data["light"]
+        named = [p for p in light if self.case(p)]
+        self.assertGreaterEqual(len(named) / len(light), 0.7, [p for p in light if not self.case(p)])
+
+    def test_heavy_work_never_maps_to_a_light_task(self):
+        wrong = []
+        for p in self.data["heavy"]:
+            c = classifier.match_use_case(self.cfg, p)
+            if c and c["tier"] < 3:
+                wrong.append((p, c["id"]))
+        self.assertEqual(wrong, [])
+
+
 class PricingTests(unittest.TestCase):
     cfg = config.load_config()
 
@@ -266,7 +295,8 @@ class HookFlowTests(unittest.TestCase):
         s = Session()
         s.turn("warm-up question about the deck", "claude-haiku-5-5", "low")
         p = s.hook("UserPromptSubmit", prompt="Build an issue tree for why the client's margins fell 4 points")
-        self.assertIn("complex, multi-step work", p["systemMessage"])
+        self.assertIn("This looks like issue trees and hypotheses", p["systemMessage"])
+        self.assertIn("For this kind of task, Opus 5.5 at high effort", p["systemMessage"])
         self.assertIn("/model opus", p["systemMessage"])
         self.assertIn("running as-is", p["systemMessage"])
         self.assertNotIn("decision", p)
@@ -410,6 +440,74 @@ class HookFlowTests(unittest.TestCase):
         self.assertTrue(s.ledger()[-1]["right_sized"])
         self.assertIn("Right-sized tasks in the last 7 days: 1.", stop["systemMessage"])
         self.assertIn("| 2 | 1 |", s.cli("report"))
+
+    def test_use_case_tips_both_ways(self):
+        # A Sonnet task on Fable at max: the tip names the task and recommends Sonnet.
+        s = Session()
+        s.turn("warm-up question about the deck", "claude-fable-5-2", "max")
+        p = s.hook("UserPromptSubmit", prompt="Summarise this expert call transcript into key takeaways and quotes")
+        self.assertIn("This looks like summarising an interview or expert call", p["systemMessage"])
+        self.assertIn("Sonnet 5.5", p["systemMessage"])
+        # A Haiku task on Opus at high: named, Haiku recommended.
+        s2 = Session()
+        s2.turn("warm-up question about the deck", "claude-opus-5-5", "high")
+        p = s2.hook("UserPromptSubmit", prompt="Make this email to the client more formal and cut it to five lines")
+        self.assertIn("This looks like polishing an email or message", p["systemMessage"])
+        self.assertIn("Haiku 5.5", p["systemMessage"])
+        # The task's use case is recorded (as an id, never the prompt text).
+        s2.user("x"); s2.respond("claude-opus-5-5"); s2.hook("Stop", effort={"level": "high"})
+        self.assertEqual(s2.ledger()[-1]["use_case"], "email-polish")
+
+    def test_report_shows_cost_top_task_and_tasks(self):
+        s = Session()
+        s.turn("Build a market sizing for EU cold-chain logistics with three scenarios", "claude-opus-5-5", "high",
+               inp=50000, out=8000)
+        s.turn("Make this email to the client more formal", "claude-opus-5-5", "high")
+        report = s.cli("report")
+        self.assertIn("**Last 7 days:** 2 tasks", report)
+        self.assertIn("at API list prices", report)
+        self.assertIn("**Most expensive task:** market sizing, on Opus 5.5 @ high", report)
+        self.assertIn("| market sizing | 1 | Opus 5.5 @ high | Opus 5.5 @ high |", report)
+        self.assertIn("| polishing an email or message | 1 | Opus 5.5 @ high | Haiku 5.5 @ low |", report)
+        self.assertIn("Firm comparison: not available yet", report)
+
+    def test_firm_percentile_from_published_benchmark(self):
+        # Five people export; the tool builds the benchmark; a report places this person on it.
+        tmp = Path(tempfile.mkdtemp())
+        files = []
+        for i, weekly in enumerate([1e6, 2e6, 4e6, 8e6, 16e6]):
+            f = tmp / f"person{i}.csv"
+            f.write_text("date,model,input,output,cache_write,cache_read,cost\n"
+                         f"{time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime())},m,{int(weekly)},0,0,0,{weekly / 1e6}\n")
+            files.append(str(f))
+        out = tmp / "bench.json"
+        tool = Path(__file__).resolve().parents[1] / "tools" / "build_benchmarks.py"
+        res = subprocess.run([sys.executable, str(tool), *files, "-o", str(out)], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        bench = json.loads(out.read_text())
+        self.assertEqual(bench["people"], 5)
+        too_few = subprocess.run([sys.executable, str(tool), *files[:3], "-o", str(tmp / "x.json")],
+                                 capture_output=True, text=True)
+        self.assertNotEqual(too_few.returncode, 0)  # never publish from fewer than 5 people
+
+        s = Session()
+        override = Path(s.tmp.name) / "org.json"
+        override.write_text(json.dumps({"benchmarks": {"source": str(out)}}))
+        env = s.env()
+        env["TOKEN_STEWARD_CONFIG"] = str(override)
+        s.env = lambda: env
+        s.turn("Summarise these notes for the partner", "claude-sonnet-5-5", "medium", inp=6_000_000, cr=0, out=0)
+        report = s.cli("report")
+        self.assertIn("percentile of token use at the firm (5 people, last 7 days)", report)
+
+    def test_percentile_maths(self):
+        from steward import benchmarks
+        bp = {"10": 10, "50": 50, "90": 90}
+        self.assertAlmostEqual(benchmarks.percentile(30, bp), 30)
+        self.assertEqual(benchmarks.percentile(5, bp), "below")
+        self.assertEqual(benchmarks.percentile(95, bp), "above")
+        self.assertEqual(benchmarks.ordinal(72), "72nd")
+        self.assertEqual(benchmarks.ordinal(11), "11th")
 
     def test_fails_open_on_garbage(self):
         s = Session()

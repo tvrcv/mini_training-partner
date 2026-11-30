@@ -85,7 +85,7 @@ test("extension config is in sync with the plugin's defaults.json", () => {
     path.join(ROOT, "plugins/token-steward/config/defaults.json"), "utf8"));
   const shared = globalThis.TOKEN_STEWARD_SHARED;
   const strip = (o) => JSON.parse(JSON.stringify(o, (k, v) => (k.startsWith("_") ? undefined : v)));
-  for (const key of ["pricing", "baseline", "recommendations", "classifier", "effort_output_multiplier", "upgrade", "celebrations", "right_sized_min_ratio"]) {
+  for (const key of ["pricing", "baseline", "recommendations", "classifier", "effort_output_multiplier", "upgrade", "celebrations", "right_sized_min_ratio", "use_cases"]) {
     assert.deepStrictEqual(shared[key], strip(defaults[key]),
       `${key} differs: run python3 tools/build_extension_config.py`);
   }
@@ -114,4 +114,23 @@ test("milestones", () => {
   assert.strictEqual(Core.milestoneCrossed([1, 5, 10], 0.9, 1.2), 1);
   assert.strictEqual(Core.milestoneCrossed([1, 5, 10], 4, 11), 10);
   assert.strictEqual(Core.milestoneCrossed([1, 5, 10], 1.2, 4.9), null);
+});
+
+test("JS use cases agree with the Python plugin, and tips name the task", () => {
+  const py = `
+import json, sys
+sys.path.insert(0, ${JSON.stringify(path.join(ROOT, "plugins/token-steward/scripts"))})
+from steward import classifier, config
+cfg = config.load_config()
+print(json.dumps([(classifier.match_use_case(cfg, p) or {}).get("id") for p in json.load(sys.stdin)]))`;
+  const expected = JSON.parse(execFileSync("python3", ["-c", py], { input: JSON.stringify(PROMPTS) }).toString());
+  const actual = PROMPTS.map((p) => { const c = Core.matchUseCase(cfg, p); return c ? c.id : null; });
+  assert.deepStrictEqual(actual, expected);
+
+  const down = Core.evaluateTip(cfg, "Make this email to the client more formal", "claude-opus-5-5", "high");
+  assert.match(down.title, /polishing an email or message/);
+  assert.match(down.body, /For this kind of task, Haiku 5.5/);
+  const up = Core.evaluateTip(cfg, "Build an issue tree for why the client's margins fell 4 points", "claude-haiku-5-5", "low");
+  assert.match(up.title, /issue trees and hypotheses/);
+  assert.match(up.body, /For this kind of task, Opus 5.5/);
 });

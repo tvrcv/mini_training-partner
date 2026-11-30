@@ -17,6 +17,18 @@ def _compile(pattern):
     return re.compile(pattern, re.IGNORECASE | re.MULTILINE)
 
 
+def match_use_case(cfg, prompt):
+    """The first named use case (config use_cases.list) whose pattern matches, or None."""
+    uc = cfg.get("use_cases") or {}
+    if not uc.get("enabled", True):
+        return None
+    text = (prompt or "").strip()
+    for case in uc.get("list", []):
+        if _compile(case["pattern"]).search(text):
+            return case
+    return None
+
+
 def classify(cfg, prompt):
     """Return (task_class, score, matched_signal_names)."""
     c = cfg["classifier"]

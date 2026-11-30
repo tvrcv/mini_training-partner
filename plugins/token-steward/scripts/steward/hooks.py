@@ -87,7 +87,7 @@ def _nudge_allowed(cfg, state):
     return True
 
 
-def _build_nudge(cfg, state, task_class, matched, model_key, effort, rec, model_gap, effort_gap, prompt):
+def _build_nudge(cfg, state, task_class, matched, model_key, effort, rec, model_gap, effort_gap, prompt, case=None):
     rec_model = pricing.model_for_tier(cfg, rec["tier"]) if model_gap else model_key
     rec_effort = rec["effort"] if effort_gap else effort
     saving, pct = _estimate_saving(cfg, task_class, model_key, effort, rec_model, rec_effort)
@@ -106,8 +106,12 @@ def _build_nudge(cfg, state, task_class, matched, model_key, effort, rec, model_
     if effort_gap:
         steps.append(_switch_effort(rec_effort))
 
-    msg = (f"{PREFIX}This looks like {what}. You're on {current}, which is built for complex, "
-           f"multi-step work. {target} typically handles requests like this just as well")
+    if case:
+        msg = (f"{PREFIX}This looks like {case['name']}. For this kind of task, {target} usually does "
+               f"just as well as {current}")
+    else:
+        msg = (f"{PREFIX}This looks like {what}. You're on {current}, which is built for complex, "
+               f"multi-step work. {target} typically handles requests like this just as well")
     if plan_usage.framing(cfg) == "dollars":
         if saving >= 0.005 and pct > 0:
             msg += f", at about {pct}% lower cost (≈{pricing.fmt_money(cfg, saving)} per request like this)"
@@ -142,17 +146,17 @@ def _post_telemetry(cfg, record):
         pass  # telemetry must never affect the session
 
 
-def _upgrade_gap(cfg, model_key, effort):
+def _upgrade_gap(cfg, model_key, effort, target=None):
     """How far below the 'complex work' setup the session is (same scale as nudge severity)."""
-    target = cfg["upgrade"]["target"]
+    target = target or cfg["upgrade"]["target"]
     model_gap = max(0, target["tier"] - pricing.tier_of(cfg, model_key))
     cur = pricing.effort_rank(cfg, effort)
     effort_gap = max(0, pricing.effort_rank(cfg, target["effort"]) - cur) if cur is not None else 0
     return 2 * model_gap + effort_gap, model_gap, effort_gap
 
 
-def _build_upgrade(cfg, matched, model_key, effort, model_gap, effort_gap):
-    target = cfg["upgrade"]["target"]
+def _build_upgrade(cfg, matched, model_key, effort, model_gap, effort_gap, case=None):
+    target = {"tier": case["tier"], "effort": case["effort"]} if case else cfg["upgrade"]["target"]
     heavy = [m for m in matched if any(s["name"] == m and s["weight"] > 0 for s in cfg["classifier"]["signals"])]
     what = "complex, multi-step work" + (f" ({', '.join(heavy[:2])})" if heavy else "")
     rec_model = pricing.model_for_tier(cfg, target["tier"]) if model_gap else model_key
@@ -163,8 +167,11 @@ def _build_upgrade(cfg, matched, model_key, effort, model_gap, effort_gap):
         steps.append(_switch_model(cfg, target["tier"]))
     if effort_gap:
         steps.append(_switch_effort(target["effort"]))
-    return (f"{PREFIX}This looks like {what}. You're on {current}. For work like this, {better} usually "
-            f"gets it right first time, which costs less than several retries. To switch: "
+    if case:
+        lead = f"{PREFIX}This looks like {case['name']}. You're on {current}. For this kind of task, {better} "
+    else:
+        lead = f"{PREFIX}This looks like {what}. You're on {current}. For work like this, {better} "
+    return (lead + "usually gets it right first time, which costs less than several retries. To switch: "
             f"{' then '.join(steps)}. Your request is running as-is.")
 
 
@@ -233,11 +240,18 @@ def on_user_prompt_submit(cfg, inp):
     state["nudged_this_turn"] = False
 
     task_class, _score, matched = classifier.classify(cfg, prompt)
+    case = classifier.match_use_case(cfg, prompt) if task_class != "continuation" else None
     if task_class != "continuation":
         state["task_class"] = task_class
+        state["use_case"] = case["id"] if case else None
 
     out = {}
     rec = cfg["recommendations"].get(task_class)
+    # A named light use case refines the target and wording; the class still decides whether a
+    # lighter-setup tip may fire at all, so complex or ambiguous work is never steered down.
+    down_case = case if (rec and case and case["tier"] < 3) else None
+    if down_case:
+        rec = {"tier": down_case["tier"], "effort": down_case["effort"]}
     model_key = detect.current_model(cfg, inp, state)
     effort = detect.current_effort(cfg, inp, state, model_key, prompt)
     state["predicted_model"], state["predicted_effort"] = model_key, effort
@@ -252,7 +266,7 @@ def on_user_prompt_submit(cfg, inp):
             state["held_prompt_hashes"].remove(prompt_hash)
         elif severity >= n["min_severity"] and _nudge_allowed(cfg, state):
             msg, rec_model, rec_effort = _build_nudge(
-                cfg, state, task_class, matched, model_key, effort, rec, model_gap, effort_gap, prompt)
+                cfg, state, task_class, matched, model_key, effort, rec, model_gap, effort_gap, prompt, down_case)
             state["nudges_shown"] += 1
             state["last_nudge_prompt"] = state["prompt_count"]
             state["last_nudge_ts"] = time.time()
@@ -280,9 +294,11 @@ def on_user_prompt_submit(cfg, inp):
     up = cfg.get("upgrade") or {}
     if task_class == "complex" and model_key and up.get("enabled", True) and not out \
             and state.get("upgrades_shown", 0) < up.get("max_per_session", 2) and _nudge_allowed(cfg, state):
-        gap, model_gap, effort_gap = _upgrade_gap(cfg, model_key, effort)
+        up_case = case if case and case["tier"] >= 3 else None
+        target = {"tier": up_case["tier"], "effort": up_case["effort"]} if up_case else None
+        gap, model_gap, effort_gap = _upgrade_gap(cfg, model_key, effort, target)
         if gap >= up.get("min_gap", 2):
-            out = {"systemMessage": _build_upgrade(cfg, matched, model_key, effort, model_gap, effort_gap)}
+            out = {"systemMessage": _build_upgrade(cfg, matched, model_key, effort, model_gap, effort_gap, up_case)}
             state["upgrades_shown"] = state.get("upgrades_shown", 0) + 1
             state["last_nudge_prompt"] = state["prompt_count"]
             state["last_nudge_ts"] = time.time()
@@ -354,6 +370,7 @@ def on_stop(cfg, inp):
         "tier": pricing.tier_of(cfg, primary),
         "effort": effort,
         "task_class": state.get("task_class"),
+        "use_case": state.get("use_case"),
         "responses": n_responses,
         "tokens": totals_usage,
         "cost": round(cost, 6),

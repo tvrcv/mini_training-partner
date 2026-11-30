@@ -52,6 +52,20 @@ Every key in `config/defaults.json` can be overridden. Point `TOKEN_STEWARD_CONF
 
 **Not recommended:** making `confirm` the default for everyone, or shortening the cooldowns. Our working assumption is that a guardrail that slows people down loses their trust and gets uninstalled.
 
+## Named tasks (use cases)
+
+`use_cases.list` in the config is the firm's task catalogue: each entry has an `id`, a plain-English `name`, a `pattern` (case-insensitive regular expression), and the recommended `tier` (1 Haiku, 2 Sonnet, 3 Opus) and `effort`. It ships with 26 tasks from the use-case playbook. When a prompt matches one, tips name the task. Light tasks never override the safety rule: a prompt that reads as complex is never steered to a lighter setup, whatever it matches. Tests in `tests/test_token_steward.py` check that the heavy prompts in `tests/fixtures/prompts.json` never map to a light task, so add your own examples there when you edit the list.
+
+## Firm benchmark (percentile in reports)
+
+Reports can say where someone sits among the firm ("72nd percentile of token use"). That needs a benchmark file, because each person's Token Steward only sees their own usage:
+
+1. Collect exports: people run `/token-steward:export` and send the CSV (one file per person; no names are needed).
+2. Build: `python3 tools/build_benchmarks.py exports/*.csv -o benchmarks.json`. It writes only percentile breakpoints and a head count, and refuses to run on fewer than 5 people.
+3. Publish `benchmarks.json` at an internal https address or a shared path, and set `benchmarks.source` to it in the firm's config.
+
+Reports download the file at most once a day. Nothing about the person is sent. Rebuild weekly to keep it current.
+
 ## Status line for limit figures
 
 Plan limits reach Claude Code's status line and nothing else. Ask people to run `/token-steward:setup-statusline` once: it copies a small script to `~/.claude/token-steward/` and adds a `statusLine` to their user settings, unless they already have one (then it explains how to combine them). To roll it out centrally, set the same `statusLine` in managed settings, pointing at a copy of `plugins/token-steward/scripts/statusline.py` you install on each machine.
