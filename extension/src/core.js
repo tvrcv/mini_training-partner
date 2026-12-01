@@ -25,6 +25,7 @@
     thinkingOffEffort: "low",     // what "extended thinking off" counts as
     thinkingOnEffort: "high",     // what "extended thinking on" counts as when no explicit level is shown
     upgradeTips: true,            // also suggest moving UP when complex work runs on a light setup
+    allowEveryTip: true,          // let each person switch off the spacing, daily cap and back-off for themselves
     celebrations: true,           // confetti and a milestone message when savings milestones are reached
     selectors: {}                 // optional DOM selector overrides, see dom.js
   };

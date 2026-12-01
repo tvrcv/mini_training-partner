@@ -78,9 +78,12 @@
     return { modelKey, effort };
   }
 
+  const everyTip = () => !!(cfg.policy.allowEveryTip && store.prefs.everyTip);
+
   function tipAllowed() {
     const p = cfg.policy, s = store.state;
     if (!p.enabled || snoozed()) return false;
+    if (everyTip()) return true;  // the person chose "Show a tip every time" in the toolbar window
     if (s.tipsDay === today() && s.tipsToday >= p.maxTipsPerDay) return false;
     if (s.consecutiveIgnored >= p.stopAfterConsecutiveIgnored) return false;
     if (s.lastTipMessage !== null) {
@@ -458,7 +461,7 @@
     else if (!modelKey) why = "Found \"" + label + "\" but didn't recognise it as a model.";
     else if (!text) why = "The message box is empty. Type a request, then check again.";
     else if (!tip) why = "No tip for this request on this setup (it looks right-sized, or isn't clearly light or complex).";
-    else if (!draft.counted && !tipAllowed()) why = "A tip would apply, but it's held back by the spacing rules (too soon after the last one, or the daily cap).";
+    else if (!draft.counted && !tipAllowed()) why = "A tip would apply, but it's held back by the spacing rules (too soon after the last one, or the daily cap). Turn on \"Show a tip every time\" above to see every tip.";
     else why = "A tip should be showing above the message box.";
     return {
       version: api && api.runtime ? api.runtime.getManifest().version : "?",

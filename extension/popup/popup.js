@@ -35,12 +35,27 @@
     body.append(tr);
   }
 
+  const every = $("every-tip");
+  if (cfg.policy.allowEveryTip) {
+    every.checked = !!prefs.everyTip;
+    every.addEventListener("change", () => {
+      chrome.storage.local.get(["prefs"], (v) => {
+        chrome.storage.local.set({ prefs: Object.assign({}, v.prefs || {}, { everyTip: every.checked }) });
+      });
+    });
+  } else {
+    every.disabled = true;
+    $("every-hint").textContent = "Your firm keeps tips spaced out, so this can't be changed.";
+  }
+
   const snoozeBtn = $("snooze");
   const paused = Date.now() < (prefs.snoozeUntil || 0);
   snoozeBtn.textContent = paused ? "Resume tips" : "Pause tips for 4 hours";
   snoozeBtn.addEventListener("click", () => {
-    const next = Object.assign({}, prefs, { snoozeUntil: paused ? 0 : Date.now() + 4 * 3600000 });
-    chrome.storage.local.set({ prefs: next }, () => window.close());
+    chrome.storage.local.get(["prefs"], (v) => {  // re-read so other switches set in this window are kept
+      const next = Object.assign({}, v.prefs || {}, { snoozeUntil: paused ? 0 : Date.now() + 4 * 3600000 });
+      chrome.storage.local.set({ prefs: next }, () => window.close());
+    });
   });
 
   $("diagnose").addEventListener("click", () => {

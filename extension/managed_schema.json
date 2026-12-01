@@ -100,6 +100,11 @@
       "title": "Celebrations",
       "description": "Confetti and a milestone message when someone's savings cross a milestone.",
       "type": "boolean"
+    },
+    "allowEveryTip": {
+      "title": "Allow 'Show a tip every time'",
+      "description": "Let each person switch off tip spacing, the daily cap and the back-off for themselves from the toolbar window.",
+      "type": "boolean"
     }
   }
 }

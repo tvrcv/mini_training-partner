@@ -220,3 +220,36 @@ test("a draft already in the box gets a tip, and 'Check this page' reports what 
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* best effort */ }
   }
 });
+
+test("'Show a tip every time' lifts the spacing rules", { timeout: 60000 }, async () => {
+  const { ctx, page, profile } = await launch();
+  try {
+    await waitFor(() => page.evaluate(() => !!document.getElementById("token-steward-root")));
+    const light = "Rephrase this email to the client so it sounds more formal";
+
+    // First light request gets a tip; send it anyway.
+    await type(page, light);
+    assert.ok(await waitFor(() => shadowText(page, "ts-tip")), "first tip");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(2000);
+
+    // Right away, a second one is held back by the spacing rules...
+    await type(page, "Proofread this paragraph please");
+    await page.waitForTimeout(2000);
+    assert.strictEqual(await shadowText(page, "ts-tip"), null, "spaced out by default");
+
+    // ...until the person ticks "Show a tip every time" in the toolbar window.
+    const p = await ctx.newPage();
+    await p.goto(`chrome-extension://${extensionId()}/popup/popup.html`);
+    await p.check("#every-tip");
+    await p.waitForTimeout(300);
+    await p.close();
+    await page.bringToFront();
+    await page.click(".ProseMirror");
+    await page.keyboard.type(" now");
+    assert.ok(await waitFor(() => shadowText(page, "ts-tip")), "tip shows with the switch on");
+  } finally {
+    await ctx.close();
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* best effort */ }
+  }
+});
