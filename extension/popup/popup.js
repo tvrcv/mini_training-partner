@@ -43,6 +43,34 @@
     chrome.storage.local.set({ prefs: next }, () => window.close());
   });
 
+  $("diagnose").addEventListener("click", () => {
+    const list = $("diag-list");
+    const show = (rows, why) => {
+      list.replaceChildren();
+      for (const [k, v] of rows) {
+        const dt = document.createElement("dt"); dt.textContent = k;
+        const dd = document.createElement("dd"); dd.textContent = v === null || v === undefined || v === "" ? "–" : String(v);
+        list.append(dt, dd);
+      }
+      const w = document.createElement("dd"); w.id = "diag-why"; w.textContent = why;
+      list.append(w);
+      $("diag").hidden = false;
+    };
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs && tabs[0];
+      if (!tab) return show([], "No active tab.");
+      chrome.tabs.sendMessage(tab.id, { type: "token-steward-diagnose" }, (d) => {
+        if (chrome.runtime.lastError || !d) {
+          return show([], "Token Steward isn't running on this tab. Open claude.ai, reload the page, and try again.");
+        }
+        show([["Version", d.version], ["Message box found", d.composer ? "yes" : "no"],
+              ["Model shown", d.modelLabel], ["Model recognised", d.modelKey], ["Effort seen", d.effortSeen],
+              ["Request", d.promptChars ? d.promptChars + " characters" : ""], ["Looks like", d.taskClass],
+              ["Task", d.useCase], ["Tip", d.tip]], d.why);
+      });
+    });
+  });
+
   $("export").addEventListener("click", () => {
     const cols = ["date", "model", "effort", "task_class", "est_input", "est_output", "cost", "baseline", "baseline_cost", "savings", "tipped", "tip_accepted"];
     const lines = [cols.join(",")].concat(ledger.map((r) => [new Date(r.ts).toISOString(), r.model, r.effort, r.task_class,

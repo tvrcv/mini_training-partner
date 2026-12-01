@@ -177,3 +177,46 @@ test("complex work on a light setup gets an upgrade tip", { timeout: 60000 }, as
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* best effort */ }
   }
 });
+
+test("a draft already in the box gets a tip, and 'Check this page' reports what it sees", { timeout: 60000 }, async () => {
+  const { ctx, page, profile } = await launch();
+  try {
+    await waitFor(() => page.evaluate(() => !!document.getElementById("token-steward-root")));
+    // Text appears without any typing event (e.g. a restored draft), then the box gets focus.
+    await page.evaluate(() => {
+      const box = document.querySelector(".ProseMirror");
+      box.innerText = "Rephrase your last answer so it's shorter";
+      box.focus();
+    });
+    const tip = await waitFor(() => shadowText(page, "ts-tip"), 6000);
+    assert.ok(tip, "tip should appear for a restored draft");
+
+    // The tip must be inside the window.
+    const onScreen = await page.evaluate(() => {
+      const r = document.getElementById("token-steward-root").shadowRoot.querySelector(".ts-tip").getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth;
+    });
+    assert.ok(onScreen, "tip should be fully on screen");
+
+    // Diagnostics, as the popup's "Check this page" asks for them.
+    const p = await ctx.newPage();
+    await p.goto(`chrome-extension://${extensionId()}/popup/popup.html`);
+    const d = await p.evaluate(() => new Promise((resolve) => chrome.tabs.query({}, (tabs) => {
+      let pending = tabs.length, found = null;
+      for (const t of tabs) chrome.tabs.sendMessage(t.id, { type: "token-steward-diagnose" }, (r) => {
+        void chrome.runtime.lastError;
+        if (r) found = r;
+        if (--pending === 0) resolve(found);
+      });
+    })));
+    await p.close();
+    assert.ok(d, "content script should answer");
+    assert.strictEqual(d.composer, true);
+    assert.strictEqual(d.modelKey, "claude-opus-5-5");
+    assert.match(d.tip, /rewording text/);
+    assert.match(d.why, /should be showing/);
+  } finally {
+    await ctx.close();
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* best effort */ }
+  }
+});

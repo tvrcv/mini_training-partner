@@ -99,6 +99,19 @@
     debounce = setTimeout(evaluateDraft, 700);
   }
 
+  // Editors don't always fire "input" (restored drafts, paste, some keyboards), so also look at the
+  // message box whenever it has focus and its text has changed since the last check.
+  let lastSeenText = null;
+  function pollDraft() {
+    const c = dom.composer();
+    if (!c || !(document.activeElement === c || c.contains(document.activeElement))) return;
+    const text = dom.promptText(c);
+    if (text !== lastSeenText) {
+      lastSeenText = text;
+      evaluateDraft();
+    }
+  }
+
   function evaluateDraft() {
     const text = dom.promptText();
     if (!text) { ui.hideTip(); draft.tip = null; return; }
@@ -108,7 +121,7 @@
     if (!tip) { ui.hideTip(); draft.tip = null; return; }
     if (!draft.counted && !tipAllowed()) return;
     draft.tip = tip;
-    ui.showTip(tip, dom.composerRoot(dom.composer()));
+    ui.showTip(tip, dom.composer());
     if (!draft.counted) {
       draft.counted = true;
       mutate((st) => {
@@ -216,6 +229,7 @@
   }
 
   function tick() {
+    pollDraft();
     if (!inflight) return;
     const streaming = dom.isStreaming();
     if (streaming) { inflight.sawStreaming = true; return; }
@@ -318,13 +332,17 @@
       b.addEventListener("click", onClick);
       return b;
     }
+    // Sit just above the message box area. If the box's container is tall (a whole column on some
+    // layouts), fall back to the box itself, and always keep the tip inside the window.
     function place() {
       if (tip.hidden || !anchor) return;
-      const r = anchor.getBoundingClientRect();
-      const width = Math.min(r.width || 640, 680);
+      let r = dom.composerRoot(anchor).getBoundingClientRect();
+      if (!r.height || r.height > window.innerHeight * 0.45 || r.top < 0) r = anchor.getBoundingClientRect();
+      const width = Math.min(r.width || 640, 680, window.innerWidth - 32);
       tip.style.width = width + "px";
-      tip.style.left = Math.max(16, r.left + (r.width - width) / 2) + "px";
-      tip.style.bottom = Math.max(16, window.innerHeight - r.top + 8) + "px";
+      tip.style.left = Math.max(16, Math.min(r.left + (r.width - width) / 2, window.innerWidth - width - 16)) + "px";
+      const fromBottom = window.innerHeight - r.top + 8;
+      tip.style.bottom = Math.max(16, Math.min(fromBottom, window.innerHeight - 220)) + "px";
     }
     window.addEventListener("resize", place);
 
@@ -421,6 +439,36 @@
     };
   }
 
+  // ---- diagnostics (the popup's "Check this page") -----------------------------------------------
+
+  function diagnose() {
+    const c = dom.composer();
+    const text = c ? dom.promptText(c) : "";
+    const label = dom.modelLabel();
+    const e = dom.effortState();
+    const { modelKey, effort } = currentSetup();
+    const cls = text ? Core.classify(cfg, text) : null;
+    const useCase = text ? Core.matchUseCase(cfg, text) : null;
+    const tip = text && modelKey ? Core.evaluateTip(cfg, text, modelKey, effort) : null;
+    let why = "";
+    if (!cfg.policy.enabled) why = "Tips are turned off by your firm's policy.";
+    else if (snoozed()) why = "Tips are paused (snoozed).";
+    else if (!c) why = "Couldn't find the message box on this page.";
+    else if (!label) why = "Couldn't find the model name near the message box.";
+    else if (!modelKey) why = "Found \"" + label + "\" but didn't recognise it as a model.";
+    else if (!text) why = "The message box is empty. Type a request, then check again.";
+    else if (!tip) why = "No tip for this request on this setup (it looks right-sized, or isn't clearly light or complex).";
+    else if (!draft.counted && !tipAllowed()) why = "A tip would apply, but it's held back by the spacing rules (too soon after the last one, or the daily cap).";
+    else why = "A tip should be showing above the message box.";
+    return {
+      version: api && api.runtime ? api.runtime.getManifest().version : "?",
+      composer: !!c, promptChars: text.length, modelLabel: label, modelKey,
+      effortSeen: e ? (e.level || (e.thinking === true ? "thinking on" : e.thinking === false ? "thinking off" : "?")) : null,
+      effort, taskClass: cls ? cls.taskClass : null, useCase: useCase ? useCase.name : null,
+      tip: tip ? tip.title : null, why
+    };
+  }
+
   // ---- boot ---------------------------------------------------------------------------------
 
   async function boot() {
@@ -430,9 +478,16 @@
     store = await loadStore();
     ui = makeUi();
     document.addEventListener("input", onInput, true);
+    document.addEventListener("keyup", onInput, true);
+    document.addEventListener("focusin", onInput, true);
     document.addEventListener("keydown", onKeydown, true);
     document.addEventListener("click", onClick, true);
     setInterval(tick, 1000);
+    if (api && api.runtime && api.runtime.onMessage) {
+      api.runtime.onMessage.addListener((msg, _sender, reply) => {
+        if (msg && msg.type === "token-steward-diagnose") reply(diagnose());
+      });
+    }
     if (api && api.storage.onChanged) {
       api.storage.onChanged.addListener((changes, area) => {
         if (area !== "local") return;
