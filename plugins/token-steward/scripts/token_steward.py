@@ -6,6 +6,8 @@
   token_steward.py export [--out FILE]
   token_steward.py snooze [hours|off]
   token_steward.py setup-statusline
+  token_steward.py doctor
+  token_steward.py forget --yes
 
 Hook mode always exits 0 and prints nothing on error: a guardrail must never break a session.
 Set TOKEN_STEWARD_DEBUG=1 to see errors on stderr.
@@ -78,6 +80,80 @@ def _statusline_command(python, script, platform=None):
     return f'"{python}" "{script}"'
 
 
+def run_doctor():
+    """A self-check for people and IT support: is Token Steward able to work on this machine?"""
+    import platform
+    from pathlib import Path
+    from steward import __version__, store as st, usage
+
+    cfg = config.load_config()
+    ok = True
+    lines = ["# Token Steward check", ""]
+
+    def row(name, value, good=True):
+        nonlocal ok
+        ok = ok and good
+        lines.append(f"- {'OK' if good else 'PROBLEM'} · **{name}:** {value}")
+
+    row("Version", __version__)
+    py_ok = sys.version_info >= (3, 8)
+    row("Python", f"{platform.python_version()} at {sys.executable}", py_ok)
+    if "WindowsApps" in sys.executable:
+        row("Python install", "this is the Microsoft Store Python; make sure it is the full app, not the "
+                              "placeholder that only opens the Store", True)
+    row("System", f"{platform.system()} {platform.release()}")
+    try:
+        folder = config.data_dir()
+        probe = folder / ".write-test"
+        probe.write_text("ok")
+        probe.unlink()
+        row("Data folder", str(folder))
+    except OSError as exc:
+        row("Data folder", f"not writable: {exc}", False)
+    override = os.environ.get("TOKEN_STEWARD_CONFIG")
+    row("Firm config", override or "none (using defaults)")
+    for problem in config.CONFIG_PROBLEMS:
+        row("Config problem", problem, False)
+    row("Rules", f"{len(cfg['classifier']['signals'])} signals, "
+                 f"{len((cfg.get('use_cases') or {}).get('list', []))} named tasks, framing: {usage.framing(cfg)}")
+    limits = usage.read_limits()
+    if limits:
+        row("Status line", "on, reporting plan limits")
+    else:
+        config_dir = Path(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"))
+        try:
+            settings = json.loads((config_dir / "settings.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            settings = {}
+        configured = "token-steward" in json.dumps(settings.get("statusLine", ""))
+        row("Status line", "set up; limits appear after the next reply (Pro, Max and Ultra plans)" if configured
+            else "not set up; run /token-steward:setup-statusline to show session and weekly limits")
+    rows = st.read_ledger_tail()
+    if rows:
+        last = time.strftime("%a %d %b %H:%M", time.localtime(rows[-1]["ts"]))
+        row("Usage recorded", f"yes, most recently {last}")
+    else:
+        row("Usage recorded", "nothing yet; it appears after your first completed request")
+    if st.is_snoozed():
+        row("Tips", "paused (run /token-steward:resume to turn them back on)")
+    lines += ["", "All good: Token Steward can work on this machine." if ok else
+              "Something needs fixing; see the PROBLEM lines above."]
+    print("\n".join(lines))
+    return 0
+
+
+def run_forget(argv):
+    if "--yes" not in argv:
+        print("This deletes all Token Steward usage history, totals and settings on this machine. "
+              "Run again with --yes to confirm.")
+        return 0
+    from steward import store as st
+    removed = st.forget_everything()
+    print("Deleted your Token Steward data on this machine" + (f" ({', '.join(removed)})." if removed else
+          ". There was nothing to delete.") + " Tips and measurement start afresh from your next request.")
+    return 0
+
+
 def run_setup_statusline():
     """Copy the status line script to a stable place and switch it on in user settings.
 
@@ -115,7 +191,17 @@ def run_setup_statusline():
     return 0
 
 
+def _utf8_output():
+    """Windows may encode piped output with a legacy code page that has no "≈" or "│"; use UTF-8."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv):
+    _utf8_output()
     # Slash commands pass the hooks' data folder explicitly, so both read and write the same place.
     if "--data-dir" in argv:
         i = argv.index("--data-dir")
@@ -141,6 +227,10 @@ def main(argv):
         else:
             sys.stdout.write(csv_text)
         return 0
+    if argv and argv[0] == "doctor":
+        return run_doctor()
+    if argv and argv[0] == "forget":
+        return run_forget(argv)
     if argv and argv[0] == "setup-statusline":
         return run_setup_statusline()
     if argv and argv[0] == "snooze":

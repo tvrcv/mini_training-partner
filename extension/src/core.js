@@ -150,6 +150,7 @@
 
   function fmtMoney(cfg, x) {
     const s = cfg.currency_symbol || "$";
+    if (!x) return s + "0.00";
     if (Math.abs(x) >= 100) return s + Math.round(x).toLocaleString("en-US");
     if (Math.abs(x) >= 0.01) return s + x.toFixed(2);
     return "<" + s + "0.01";

@@ -131,6 +131,9 @@
     "min_minutes_between_messages": 15
   },
 
+  "_retention_comment": "Usage history older than this many days is deleted from each person's machine (archived ledger files and per-session state). Current totals are kept.",
+  "retention_days": 365,
+
   "session_banner": {
     "enabled": true,
     "once_per_day": true

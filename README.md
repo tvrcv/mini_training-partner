@@ -37,6 +37,8 @@ Token counts and limit percentages are measured; "× less of your usage limit" i
 | `/token-steward:guide` | The right-sizing playbook (a skill, so it also works in claude.ai chat) | One page anyone can follow |
 | `/token-steward:snooze` · `/token-steward:resume` | Pauses tips for 4 hours, or turns them back on | Respects focus; usage is still measured |
 | `/token-steward:export` | CSV of your usage ledger | For your own analysis or a firm-wide roll-up |
+| `/token-steward:doctor` | A self-check: Python, data folder, firm config, status line, recorded usage | First stop for IT support |
+| `/token-steward:forget-my-data` | Deletes all your Token Steward data on that machine | People stay in control of their own data |
 
 For **claude.ai chat**, the [browser extension](extension/README.md) shows the same kind of tip while you type, before you send, and a thank-you after the reply with estimated tokens.
 
@@ -78,7 +80,7 @@ Severity is `2 × (model tier gap) + (effort level gap)` against the recommendat
 
 **Firm-wide:** see [docs/ADMIN.md](docs/ADMIN.md) for Claude Code, and [docs/CLAUDE-AI.md](docs/CLAUDE-AI.md) for distributing through claude.ai organization settings to Cowork and chat. In short, push the marketplace and an enabled plugin through managed settings, then optionally set your own reference configuration, pricing and telemetry.
 
-Requires Python 3.8+ available as `python3`, with no third-party packages. On **Windows**, install Python from the **Microsoft Store** (search "Python 3.13"): it provides a working `python3` command. The `python3` and `python` entries that come with Windows before that are only placeholders that open the Store, and Token Steward's hooks fail until a real Python is installed. Hooks and commands use no shell operators, so they work in Windows PowerShell 5.1 as well as macOS and Linux shells.
+Requires Python 3.8+ available as `python3`, with no third-party packages. On **macOS**, `python3` comes with Apple's Command Line Tools (`xcode-select --install`) or python.org; without them, macOS offers to install the tools the first time a hook runs. On **Windows**, install Python from the **Microsoft Store** (search "Python 3.13"): it provides a working `python3` command. The `python3` and `python` entries that come with Windows before that are only placeholders that open the Store, and Token Steward's hooks fail until a real Python is installed. Hooks and commands use no shell operators, so they work in Windows PowerShell 5.1 as well as macOS and Linux shells.
 
 ## Repository layout
 
@@ -94,6 +96,8 @@ plugins/token-steward/
   scripts/steward/                     classifier, detection, pricing, transcript, ledger, reports
 docs/ADMIN.md                          rollout guide for IT / AI enablement
 docs/METHODOLOGY.md                    exactly how costs and savings are computed
+docs/PRIVACY.md                        what is stored, where, for how long, and how to delete it
+CHANGELOG.md                           release history; LICENSE (MIT)
 docs/PLAYBOOK.md                       use cases and examples for consultants (also kept as a shared doc)
 docs/CLAUDE-AI.md                      Cowork and claude.ai chat
 extension/                             Chrome/Edge extension: tips and savings in claude.ai chat
@@ -101,6 +105,10 @@ tools/build_extension_config.py        copies pricing/policy/classifier into the
 examples/                              managed-settings and org-policy templates
 tests/                                 end-to-end hook tests
 ```
+
+## Privacy
+
+No prompt or response text is ever stored or sent, and by default nothing leaves the person's machine. See [docs/PRIVACY.md](docs/PRIVACY.md) for the full data inventory, retention and deletion.
 
 ## Development
 

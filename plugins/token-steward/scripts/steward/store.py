@@ -65,6 +65,38 @@ def save_session(session_id, state):
     _write_json(session_path(session_id), state)
 
 
+def prune_archives(retention_days=365):
+    """Delete archived ledger files older than the retention period."""
+    cutoff = time.time() - float(retention_days) * 86400
+    for f in data_dir().glob("ledger-*.jsonl"):
+        try:
+            if f.stat().st_mtime < cutoff:
+                f.unlink()
+        except OSError:
+            pass
+
+
+def forget_everything():
+    """Delete all Token Steward data on this machine for this person. Returns what was removed."""
+    import shutil
+    removed = []
+    folder = data_dir()
+    for f in list(folder.glob("ledger*.jsonl")) + [folder / n for n in (
+            "totals.json", "prefs.json", "benchmarks-cache.json", ".totals.lock")]:
+        if f.exists():
+            f.unlink()
+            removed.append(f.name)
+    if (folder / "sessions").exists():
+        shutil.rmtree(folder / "sessions", ignore_errors=True)
+        removed.append("sessions/")
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    snapshot = os.path.join(config_dir, "token-steward", "limits.json")
+    if os.path.exists(snapshot):
+        os.remove(snapshot)
+        removed.append("limits.json")
+    return removed
+
+
 def prune_sessions(max_age_days=30):
     folder = data_dir() / "sessions"
     if not folder.exists():

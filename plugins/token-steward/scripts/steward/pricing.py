@@ -73,6 +73,8 @@ def model_for_tier(cfg, tier):
 
 def fmt_money(cfg, amount):
     sym = cfg.get("currency_symbol", "$")
+    if amount == 0:
+        return f"{sym}0.00"
     if abs(amount) >= 100:
         return f"{sym}{amount:,.0f}"
     if abs(amount) >= 0.995:

@@ -54,6 +54,10 @@ def when(epoch):
 
 def main():
     try:
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows code pages have no "│"
+    except (AttributeError, ValueError):
+        pass
+    try:
         data = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         data = {}

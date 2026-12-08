@@ -150,7 +150,7 @@ def savings_report(cfg):
     base_label = f"{pricing.label_of(cfg, pricing.resolve_model(cfg, base['model']))} @ {base['effort']}"
 
     if not rows:
-        return ("Token Steward has no completed tasks recorded yet. Savings appear here after your "
+        return ("Token Steward has no completed tasks recorded yet. Your usage appears here after your "
                 "first few requests.")
     if plan_usage.framing(cfg) == "usage":
         return _usage_report(cfg, rows, totals, base_label)

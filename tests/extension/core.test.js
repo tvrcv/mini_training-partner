@@ -35,7 +35,7 @@ sys.path.insert(0, ${JSON.stringify(path.join(ROOT, "plugins/token-steward/scrip
 from steward import classifier, config
 cfg = config.load_config()
 print(json.dumps([classifier.classify(cfg, p)[0] for p in json.load(sys.stdin)]))`;
-  const expected = JSON.parse(execFileSync("python3", ["-c", py], { input: JSON.stringify(PROMPTS) }).toString());
+  const expected = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", py], { input: JSON.stringify(PROMPTS) }).toString());
   const actual = PROMPTS.map((p) => Core.classify(cfg, p).taskClass);
   assert.deepStrictEqual(actual, expected);
 });
@@ -123,7 +123,7 @@ sys.path.insert(0, ${JSON.stringify(path.join(ROOT, "plugins/token-steward/scrip
 from steward import classifier, config
 cfg = config.load_config()
 print(json.dumps([(classifier.match_use_case(cfg, p) or {}).get("id") for p in json.load(sys.stdin)]))`;
-  const expected = JSON.parse(execFileSync("python3", ["-c", py], { input: JSON.stringify(PROMPTS) }).toString());
+  const expected = JSON.parse(execFileSync(process.env.PYTHON || "python3", ["-c", py], { input: JSON.stringify(PROMPTS) }).toString());
   const actual = PROMPTS.map((p) => { const c = Core.matchUseCase(cfg, p); return c ? c.id : null; });
   assert.deepStrictEqual(actual, expected);
 

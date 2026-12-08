@@ -194,6 +194,7 @@ def on_session_start(cfg, inp):
     if inp.get("source") not in (None, "startup"):
         return {}
     store.prune_sessions()
+    store.prune_archives(cfg.get("retention_days", 365))
 
     banner = cfg.get("session_banner") or {}
     prefs = store.load_prefs()

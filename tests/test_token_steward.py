@@ -41,7 +41,9 @@ class Session:
         env = {k: v for k, v in os.environ.items()
                if k not in ("ANTHROPIC_MODEL", "CLAUDE_CODE_EFFORT_LEVEL", "TOKEN_STEWARD_CONFIG",
                             "CLAUDE_CODE_REMOTE")}
-        env.update(HOME=str(self.home), CLAUDE_PLUGIN_DATA=str(self.data), TOKEN_STEWARD_DEBUG="1")
+        # USERPROFILE is where Windows looks for the home folder.
+        env.update(HOME=str(self.home), USERPROFILE=str(self.home), CLAUDE_PLUGIN_DATA=str(self.data),
+                   TOKEN_STEWARD_DEBUG="1")
         return env
 
     def hook(self, event, **extra):
@@ -49,13 +51,13 @@ class Session:
                    "hook_event_name": event, **extra}
         name = {"SessionStart": "session-start", "UserPromptSubmit": "user-prompt-submit", "Stop": "stop"}[event]
         res = subprocess.run([sys.executable, str(CLI), "hook", name], input=json.dumps(payload),
-                             capture_output=True, text=True, env=self.env(), timeout=20)
+                             capture_output=True, text=True, encoding="utf-8", env=self.env(), timeout=20)
         self.last_stderr = res.stderr
         assert res.returncode == 0, res.stderr
         return json.loads(res.stdout) if res.stdout.strip() else {}
 
     def cli(self, *args):
-        return subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True,
+        return subprocess.run([sys.executable, str(CLI), *args], capture_output=True, text=True, encoding="utf-8",
                               env=self.env(), timeout=20).stdout
 
     def respond(self, model, inp=2000, out=800, cr=30000, cw=0, chunks=2):
@@ -406,7 +408,7 @@ class HookFlowTests(unittest.TestCase):
         s.data = s.home / ".claude" / "plugins" / "data" / "token-steward-synced"
         s.turn("Summarise these meeting notes for the partner", "claude-haiku-5-5", "low")
         bare = {k: v for k, v in s.env().items() if k != "CLAUDE_PLUGIN_DATA"}
-        run = lambda *a: subprocess.run([sys.executable, str(CLI), *a], capture_output=True, text=True,
+        run = lambda *a: subprocess.run([sys.executable, str(CLI), *a], capture_output=True, text=True, encoding="utf-8",
                                         env=bare, timeout=20).stdout  # noqa: E731
         # As the commands call it: data folder passed explicitly.
         self.assertIn("All time", run("--data-dir", str(s.data), "report"))
@@ -426,7 +428,7 @@ class HookFlowTests(unittest.TestCase):
                      "rate_limits": {"five_hour": {"used_percentage": 23.5, "resets_at": time.time() + 3600},
                                      "seven_day": {"used_percentage": 41.2, "resets_at": time.time() + 86400}}}
         out = subprocess.run([sys.executable, str(ROOT / "scripts" / "statusline.py")], input=json.dumps(status_in),
-                             capture_output=True, text=True, env=s.env(), timeout=20).stdout
+                             capture_output=True, text=True, encoding="utf-8", env=s.env(), timeout=20).stdout
         self.assertIn("week 41%", out)
         self.assertIn("session 24%", out)
         s.turn("warm-up question about the deck", "claude-opus-5-5", "high")
@@ -455,7 +457,7 @@ class HookFlowTests(unittest.TestCase):
         s = Session()
         out = subprocess.run([sys.executable, str(ROOT / "scripts" / "statusline.py")],
                              input=json.dumps({"model": {"display_name": "Sonnet 5.5"}}),
-                             capture_output=True, text=True, env=s.env(), timeout=20).stdout
+                             capture_output=True, text=True, encoding="utf-8", env=s.env(), timeout=20).stdout
         self.assertIn("Sonnet 5.5", out)
         self.assertIn("limits appear after the first reply", out)
 
@@ -512,12 +514,12 @@ class HookFlowTests(unittest.TestCase):
             files.append(str(f))
         out = tmp / "bench.json"
         tool = Path(__file__).resolve().parents[1] / "tools" / "build_benchmarks.py"
-        res = subprocess.run([sys.executable, str(tool), *files, "-o", str(out)], capture_output=True, text=True)
+        res = subprocess.run([sys.executable, str(tool), *files, "-o", str(out)], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(res.returncode, 0, res.stderr)
         bench = json.loads(out.read_text())
         self.assertEqual(bench["people"], 5)
         too_few = subprocess.run([sys.executable, str(tool), *files[:3], "-o", str(tmp / "x.json")],
-                                 capture_output=True, text=True)
+                                 capture_output=True, text=True, encoding="utf-8")
         self.assertNotEqual(too_few.returncode, 0)  # never publish from fewer than 5 people
 
         s = Session()
@@ -580,10 +582,58 @@ class HookFlowTests(unittest.TestCase):
         self.assertEqual(len(kept), 3)
         self.assertNotIn({"session": "a", "tier": 1}, kept)
 
+    def test_doctor_and_forget(self):
+        s = Session()
+        s.turn("Summarise these notes for the partner", "claude-sonnet-5-5", "medium")
+        report = s.cli("doctor")
+        self.assertIn("All good", report)
+        self.assertIn("Usage recorded", report)
+        self.assertIn("Do nothing", s.cli("forget").replace("Run again with --yes", "Do nothing"))
+        self.assertTrue((s.data / "ledger.jsonl").exists())  # not deleted without --yes
+        self.assertIn("Deleted your Token Steward data", s.cli("forget", "--yes"))
+        self.assertFalse((s.data / "ledger.jsonl").exists())
+        self.assertIn("no completed tasks", s.cli("report"))
+
+    def test_bad_pattern_in_firm_config_is_skipped_not_fatal(self):
+        s = Session()
+        override = Path(s.tmp.name) / "org.json"
+        override.write_text(json.dumps({"use_cases": {"list": [
+            {"id": "broken", "name": "broken", "tier": 1, "effort": "low", "pattern": "(unclosed"},
+            {"id": "email-polish", "name": "polishing an email or message", "tier": 1, "effort": "low",
+             "pattern": "\\b(email)\\b.*\\b(formal)\\b"}]}}))
+        env = s.env()
+        env["TOKEN_STEWARD_CONFIG"] = str(override)
+        s.env = lambda: env
+        s.turn("warm-up question about the deck", "claude-opus-5-5", "high")
+        p = s.hook("UserPromptSubmit", prompt="Make this email to the client more formal")
+        self.assertIn("polishing an email or message", p["systemMessage"])  # tips still work
+        doctor = s.cli("doctor")
+        self.assertIn("PROBLEM", doctor)
+        self.assertIn("broken", doctor)
+
+    def test_zero_cost_reads_as_zero(self):
+        from steward import pricing
+        self.assertEqual(pricing.fmt_money(config.load_config(), 0), "$0.00")
+
+    def test_versions_agree(self):
+        from steward import __version__
+        plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+        ext = json.loads((ROOT.parents[1] / "extension" / "manifest.json").read_text())["version"]
+        self.assertEqual(len({plugin, ext, __version__}), 1, (plugin, ext, __version__))
+
+    def test_report_survives_a_legacy_console_encoding(self):
+        # Windows pipes may default to cp1252, which has no "≈" or "│".
+        s = Session()
+        s.turn("Summarise these notes for the partner", "claude-sonnet-5-5", "medium")
+        env = dict(s.env(), PYTHONIOENCODING="cp1252")
+        res = subprocess.run([sys.executable, str(CLI), "report"], capture_output=True, env=env, timeout=20)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("\u2248", res.stdout.decode("utf-8"))
+
     def test_fails_open_on_garbage(self):
         s = Session()
         res = subprocess.run([sys.executable, str(CLI), "hook", "stop"], input="not json",
-                             capture_output=True, text=True, env={**s.env(), "TOKEN_STEWARD_DEBUG": ""})
+                             capture_output=True, text=True, encoding="utf-8", env={**s.env(), "TOKEN_STEWARD_DEBUG": ""})
         self.assertEqual(res.returncode, 0)
         self.assertEqual(res.stdout, "")
 
