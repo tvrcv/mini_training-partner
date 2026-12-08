@@ -194,6 +194,15 @@ class CrossPlatformTests(unittest.TestCase):
         self.assertNotIn("||", cli._statusline_command("/usr/bin/python3", "/x/sl.py", "darwin"))
 
 
+class PythonCompatibilityTests(unittest.TestCase):
+    def test_code_parses_as_python_3_8(self):
+        """Some corporate machines still have old Pythons; keep the syntax 3.8-compatible."""
+        import ast
+        files = list((ROOT / "scripts").rglob("*.py")) + list((ROOT.parents[1] / "tools").glob("*.py"))
+        for f in files:
+            ast.parse(f.read_text(encoding="utf-8"), filename=str(f), feature_version=(3, 8))
+
+
 class PricingTests(unittest.TestCase):
     cfg = config.load_config()
 
