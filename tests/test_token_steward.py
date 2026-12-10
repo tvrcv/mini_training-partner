@@ -673,5 +673,17 @@ class HookFlowTests(unittest.TestCase):
                 self.assertNotIn("Falcon", f.read_text())
 
 
+class LiveModRulesTest(unittest.TestCase):
+    def test_live_rules_match_defaults(self):
+        """The while-typing mod must use the same rules as the plugin: regenerate with tools/build_live_rules.py."""
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, str(root / "tools" / "build_live_rules.py"), tmp],
+                           check=True, capture_output=True, timeout=20)
+            fresh = (Path(tmp) / "rules.ts").read_text(encoding="utf-8")
+        current = (root / "plugins" / "token-steward-live" / "hooks" / "rules.ts").read_text(encoding="utf-8")
+        self.assertEqual(fresh, current, "run: python3 tools/build_live_rules.py")
+
+
 if __name__ == "__main__":
     unittest.main()

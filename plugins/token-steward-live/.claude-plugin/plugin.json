@@ -1,0 +1,10 @@
+{
+  "name": "token-steward-live",
+  "displayName": "Token Steward Live",
+  "version": "0.1.0",
+  "description": "Token Steward tips while you type in Claude Code, in a coloured row above the prompt box, and Token Steward notices drawn in colour.",
+  "author": {"name": "AI Enablement"},
+  "license": "MIT",
+  "keywords": ["cost", "tokens", "effort", "model-selection"],
+  "types": "./types/index.d.ts"
+}

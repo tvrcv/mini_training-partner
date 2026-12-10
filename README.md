@@ -77,6 +77,8 @@ Severity is `2 × (model tier gap) + (effort level gap)` against the recommendat
 /plugin install token-steward@ai-stewardship
 ```
 
+**Tips while you type (optional):** `/plugin install token-steward-live@ai-stewardship` adds a coloured row above the Claude Code prompt box that shows the tip as you write, before you send, and draws Token Steward's notices in colour. Claude Code only; see [plugins/token-steward-live/README.md](plugins/token-steward-live/README.md).
+
 **In this repository:** `.claude/settings.json` declares the marketplace and enables the plugin, so Claude Code offers to install Token Steward when you open the repository (after you trust the folder), and new cloud sessions on it can pick it up.
 
 **Firm-wide:** see [docs/ADMIN.md](docs/ADMIN.md) for Claude Code, and [docs/CLAUDE-AI.md](docs/CLAUDE-AI.md) for distributing through claude.ai organization settings to Cowork and chat. In short, push the marketplace and an enabled plugin through managed settings, then optionally set your own reference configuration, pricing and telemetry.
