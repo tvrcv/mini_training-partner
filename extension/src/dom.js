@@ -45,7 +45,9 @@
   };
 
   const MODEL_RE = /\b(?:claude\s+)?(haiku|sonnet|opus|fable|mythos)(?:\s+(\d+(?:\.\d+)?))?\b/i;
-  const EFFORT_RE = /\b(low|medium|high|xhigh|max)\b/i;
+  // claude.ai labels effort Low / Medium / High / Extra / Max; "Extra" is the API's xhigh.
+  const EFFORT_RE = /\b(low|medium|high|xhigh|extra(?:[\s-]+high)?|max)\b/i;
+  const normaliseEffort = (word) => (/^extra/i.test(word) ? "xhigh" : word.toLowerCase());
 
   function makeAdapter(overrides) {
     const sel = {};
@@ -97,20 +99,25 @@
       return (c.value !== undefined && c.tagName === "TEXTAREA" ? c.value : c.innerText || "").trim();
     }
 
-    function modelLabel() {
+    // The element near the message box that shows the model name (e.g. "Opus 5.5 Medium").
+    function modelElement() {
       const c = composer();
       const scope = c ? composerRoot(c) : document;
       const candidates = [first("modelSelector", scope), first("modelSelector")].filter(Boolean);
       for (const el of candidates) {
-        const m = (el.innerText || el.getAttribute("aria-label") || "").match(MODEL_RE);
-        if (m) return m[0];
+        if ((el.innerText || el.getAttribute("aria-label") || "").match(MODEL_RE)) return el;
       }
       // Last resort: any button near the message box whose text names a model family.
       for (const b of scope.querySelectorAll("button")) {
-        const m = (b.innerText || "").match(MODEL_RE);
-        if (m && visible(b)) return m[0];
+        if ((b.innerText || "").match(MODEL_RE) && visible(b)) return b;
       }
       return null;
+    }
+
+    function modelLabel() {
+      const el = modelElement();
+      const m = el ? (el.innerText || el.getAttribute("aria-label") || "").match(MODEL_RE) : null;
+      return m ? m[0] : null;
     }
 
     // Returns an explicit effort level, or {thinking: true|false}, or null if unknown.
@@ -119,10 +126,15 @@
       const scope = c ? composerRoot(c) : document;
       // Composer area only: a page-wide search could pick up "thinking" sections inside replies.
       const el = first("effortControl", scope);
-      if (!el) return null;
+      if (!el) {
+        // claude.ai shows effort inside the model button ("Opus 5.5 Extra").
+        const m = modelElement();
+        const level = m ? ((m.innerText || "") + " " + (m.getAttribute("aria-label") || "")).match(EFFORT_RE) : null;
+        return level ? { level: normaliseEffort(level[1]) } : null;
+      }
       const text = (el.innerText || "") + " " + (el.getAttribute("aria-label") || "");
       const level = text.match(EFFORT_RE);
-      if (level) return { level: level[1].toLowerCase() };
+      if (level) return { level: normaliseEffort(level[1]) };
       const pressed = el.getAttribute("aria-pressed") || el.getAttribute("aria-checked") ||
         (el.querySelector("[aria-checked]") || { getAttribute: () => null }).getAttribute("aria-checked");
       if (pressed === "true") return { thinking: true };

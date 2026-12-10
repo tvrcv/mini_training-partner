@@ -253,3 +253,33 @@ test("'Show a tip every time' lifts the spacing rules", { timeout: 60000 }, asyn
     try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* best effort */ }
   }
 });
+
+test("effort shown inside the model button, including claude.ai's 'Extra'", { timeout: 60000 }, async () => {
+  const { ctx, page, profile } = await launch();
+  try {
+    await waitFor(() => page.evaluate(() => !!document.getElementById("token-steward-root")));
+    // Layout like claude.ai: one button reads "Opus 5.5 Extra", no separate thinking toggle.
+    await page.evaluate(() => {
+      document.getElementById("model").textContent = "Opus 5.5 Extra";
+      document.getElementById("thinking").remove();
+    });
+    await type(page, "translate");
+    assert.ok(await waitFor(() => shadowText(page, "ts-tip")), "a one-word light request on Opus gets a tip");
+    const p = await ctx.newPage();
+    await p.goto(`chrome-extension://${extensionId()}/popup/popup.html`);
+    const d = await p.evaluate(() => new Promise((resolve) => chrome.tabs.query({}, (tabs) => {
+      let pending = tabs.length, found = null;
+      for (const t of tabs) chrome.tabs.sendMessage(t.id, { type: "token-steward-diagnose" }, (r) => {
+        void chrome.runtime.lastError;
+        if (r) found = r;
+        if (--pending === 0) resolve(found);
+      });
+    })));
+    await p.close();
+    assert.strictEqual(d.modelKey, "claude-opus-5-5");
+    assert.strictEqual(d.effort, "xhigh");
+  } finally {
+    await ctx.close();
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* best effort */ }
+  }
+});

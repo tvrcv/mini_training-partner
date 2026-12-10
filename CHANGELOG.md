@@ -2,6 +2,9 @@
 
 Versions apply to both the Claude Code plugin and the browser extension. Raise `version` in `plugins/token-steward/.claude-plugin/plugin.json`, `extension/manifest.json` and `plugins/token-steward/scripts/steward/__init__.py` together for every release; installed copies only update when it changes. A test checks the three agree.
 
+## 1.6.2
+- Extension: reads the effort level shown inside claude.ai's model button ("Opus 5.5 Extra"), and understands claude.ai's "Extra" level (the API's xhigh).
+
 ## 1.6.1
 - Claude Code: `/token-steward:tips-every-time` and `/token-steward:tips-spaced` let a person see every tip, without spacing, per-session caps or back-off (admins can remove the option with `nudge.allow_every_tip`). The extension already had this switch.
 
