@@ -6,6 +6,7 @@
   token_steward.py export [--out FILE]
   token_steward.py snooze [hours|off]
   token_steward.py setup-statusline
+  token_steward.py every-tip on|off
   token_steward.py doctor
   token_steward.py forget --yes
 
@@ -41,6 +42,22 @@ def run_hook(event):
             import traceback
             traceback.print_exc()
             print(f"token-steward: {exc}", file=sys.stderr)
+    return 0
+
+
+def run_every_tip(arg):
+    cfg = config.load_config()
+    if not cfg["nudge"].get("allow_every_tip", True):
+        print("Your firm keeps Token Steward tips spaced out, so this can't be changed.")
+        return 0
+    prefs = store.load_prefs()
+    prefs["every_tip"] = arg == "on"
+    store.save_prefs(prefs)
+    if prefs["every_tip"]:
+        print("Token Steward will now show a tip every time one applies, with no spacing or per-session "
+              "limit. Turn it back to normal with /token-steward:tips-spaced")
+    else:
+        print("Token Steward tips are back to normal spacing: a few per session, a few messages apart.")
     return 0
 
 
@@ -233,6 +250,8 @@ def main(argv):
         return run_forget(argv)
     if argv and argv[0] == "setup-statusline":
         return run_setup_statusline()
+    if argv and argv[0] == "every-tip":
+        return run_every_tip(argv[1] if len(argv) > 1 else "on")
     if argv and argv[0] == "snooze":
         return run_snooze(argv[1] if len(argv) > 1 else "")
     print(__doc__)

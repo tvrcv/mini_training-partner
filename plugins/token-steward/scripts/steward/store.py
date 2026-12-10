@@ -124,6 +124,12 @@ def save_prefs(prefs):
     _write_json(prefs_path(), prefs)
 
 
+def every_tip(cfg, prefs=None):
+    """True when the person chose to see every tip and the firm allows it."""
+    prefs = prefs or load_prefs()
+    return bool(prefs.get("every_tip")) and bool(cfg["nudge"].get("allow_every_tip", True))
+
+
 def is_snoozed(prefs=None):
     prefs = prefs or load_prefs()
     return time.time() < prefs.get("snooze_until", 0)

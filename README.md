@@ -36,6 +36,7 @@ Token counts and limit percentages are measured; "× less of your usage limit" i
 | `/token-steward:savings` | Dashboard: last 7 days' tasks, tokens and approximate cost at API list prices; where you sit among the firm (percentile, once a benchmark is published); your most expensive task; a per-task table of what you ran versus what the firm recommends; right-sized tasks, model mix, tips acted on | Self-awareness without a manager in the loop |
 | `/token-steward:guide` | The right-sizing playbook (a skill, so it also works in claude.ai chat) | One page anyone can follow |
 | `/token-steward:snooze` · `/token-steward:resume` | Pauses tips for 4 hours, or turns them back on | Respects focus; usage is still measured |
+| `/token-steward:tips-every-time` · `/token-steward:tips-spaced` | Shows a tip every time one applies, or goes back to the normal spacing | For people who want every nudge; admins can turn the option off |
 | `/token-steward:export` | CSV of your usage ledger | For your own analysis or a firm-wide roll-up |
 | `/token-steward:doctor` | A self-check: Python, data folder, firm config, status line, recorded usage | First stop for IT support |
 | `/token-steward:forget-my-data` | Deletes all your Token Steward data on that machine | People stay in control of their own data |

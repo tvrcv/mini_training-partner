@@ -44,6 +44,7 @@ Every key in `config/defaults.json` can be overridden. Point `TOKEN_STEWARD_CONF
 | What savings are measured against | `baseline.model`, `baseline.effort` | Opus 5.5 @ high | Set this to the setup people actually default to today, or the numbers will be inflated |
 | Prices | `pricing` | Anthropic list prices | Use your contracted or Bedrock/Vertex rates |
 | How assertive tips are | `nudge.mode` | `advise` | `confirm` holds a prompt once, only for severe mismatches (severity ≥ `confirm_min_severity`, e.g. a trivial edit at max effort on the top model). Pressing Enter again on the same prompt sends it unchanged |
+| Let people see every tip | `nudge.allow_every_tip` (extension: `allowEveryTip`) | on | People can opt in to unrationed tips for themselves; set false to keep everyone on the spacing below |
 | How often tips appear | `nudge.min_prompts_between_nudges`, `min_minutes_between_nudges`, `max_nudges_per_session`, `stop_after_consecutive_ignored` | 3 / 10 / 4 / 3 | Err toward fewer. A tip people learn to ignore teaches nothing |
 | Ask the model to be brief on trivial tasks | `nudge.concise_hint_for_trivial` | off | Adds one sentence to Claude's context. Saves output tokens but changes behaviour silently, so it's off unless you choose it |
 | Upgrade tips | `upgrade.enabled`, `upgrade.target`, `upgrade.max_per_session` | on, Opus @ high, 2 per session | Suggest moving up when complex work runs on a light setup |

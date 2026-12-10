@@ -75,6 +75,8 @@ def _nudge_allowed(cfg, state):
     n = cfg["nudge"]
     if not n.get("enabled", True) or store.is_snoozed():
         return False
+    if store.every_tip(cfg):
+        return True  # the person chose /token-steward:tips-every-time
     if state["nudges_shown"] >= n["max_nudges_per_session"]:
         return False
     if state["consecutive_ignored"] >= n["stop_after_consecutive_ignored"]:
@@ -300,7 +302,8 @@ def on_user_prompt_submit(cfg, inp):
 
     up = cfg.get("upgrade") or {}
     if task_class == "complex" and model_key and up.get("enabled", True) and not out \
-            and state.get("upgrades_shown", 0) < up.get("max_per_session", 2) and _nudge_allowed(cfg, state):
+            and (store.every_tip(cfg) or state.get("upgrades_shown", 0) < up.get("max_per_session", 2)) \
+            and _nudge_allowed(cfg, state):
         up_case = case if case and case["tier"] >= 3 else None
         target = {"tier": up_case["tier"], "effort": up_case["effort"]} if up_case else None
         gap, model_gap, effort_gap = _upgrade_gap(cfg, model_key, effort, target)

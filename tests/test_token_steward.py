@@ -639,6 +639,24 @@ class HookFlowTests(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("\u2248", res.stdout.decode("utf-8"))
 
+    def test_tips_every_time(self):
+        s = Session()
+        s.turn("warm-up question about the deck", "claude-opus-5-5", "high")
+        light = "Rephrase this email to the client so it sounds more formal"
+        shown = sum("systemMessage" in s.turn(light, "claude-opus-5-5", "high")[0] for _ in range(4))
+        self.assertEqual(shown, 1)  # spaced out by default
+        self.assertIn("every time", s.cli("every-tip", "on"))
+        shown = sum("systemMessage" in s.turn(light, "claude-opus-5-5", "high")[0] for _ in range(6))
+        self.assertEqual(shown, 6)  # every time, past the per-session cap and the back-off
+        self.assertIn("normal spacing", s.cli("every-tip", "off"))
+        # A firm can keep tips rationed for everyone.
+        override = Path(s.tmp.name) / "org.json"
+        override.write_text(json.dumps({"nudge": {"allow_every_tip": False}}))
+        env = dict(s.env(), TOKEN_STEWARD_CONFIG=str(override))
+        res = subprocess.run([sys.executable, str(CLI), "every-tip", "on"], capture_output=True, text=True,
+                             encoding="utf-8", env=env, timeout=20)
+        self.assertIn("can't be changed", res.stdout)
+
     def test_fails_open_on_garbage(self):
         s = Session()
         res = subprocess.run([sys.executable, str(CLI), "hook", "stop"], input="not json",

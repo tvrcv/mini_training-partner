@@ -98,6 +98,8 @@
     "enabled": true,
     "_mode_comment": "'advise' = never blocks, shows a tip. 'confirm' = for severe mismatches only, the first submission is held with an explanation; re-sending the same prompt goes through unchanged.",
     "mode": "advise",
+    "_allow_every_tip_comment": "Let each person turn off tip spacing, the per-session cap and the back-off for themselves with /token-steward:tips-every-time. Set false to keep tips rationed for everyone.",
+    "allow_every_tip": true,
     "min_severity": 2,
     "confirm_min_severity": 5,
     "min_prompts_between_nudges": 3,
